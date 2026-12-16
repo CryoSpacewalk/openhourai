@@ -1,0 +1,12 @@
+out/
+*.obj
+*.res
+*.log
+*.map
+*.pdb
+*.ilk
+*.exp
+*.dll
+.vs/
+*.user
+__pycache__/
