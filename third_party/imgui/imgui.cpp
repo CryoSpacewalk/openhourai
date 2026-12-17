@@ -980,7 +980,7 @@ static void    FreeWrapper(void* ptr, void* user_data)        { IM_UNUSED(user_d
 #endif
 static ImGuiMemAllocFunc    GImAllocatorAllocFunc = MallocWrapper;
 static ImGuiMemFreeFunc     GImAllocatorFreeFunc = FreeWrapper;
-__declspec(selectany) void* GImAllocatorUserData = NULL;   // hourai EMULATION (round 76): COMDAT data, so /OPT:REF drops it like the original (no .bss slot); IL unchanged
+inline void*                GImAllocatorUserData = NULL;   // hourai: C++17 inline COMDAT so /OPT:REF drops unread .bss slot without /Gw
 
 //-----------------------------------------------------------------------------
 // [SECTION] USER FACING STRUCTURES (ImGuiStyle, ImGuiIO)

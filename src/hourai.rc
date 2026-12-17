@@ -27,5 +27,4 @@ BEGIN
         VALUE "Translation", 0x409, 1200
     END
 END
-/* Manifest: embedded by link /MANIFEST:EMBED (ID 2, lang 1033 in the original; Rich "Resource" 151/0 entry).
-   hourai.manifest is kept only as a reference copy of the linker default text. */
+/* Manifest is embedded by link /MANIFEST:EMBED (ID 2, lang 1033). */

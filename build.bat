@@ -2,7 +2,7 @@
 rem Builds out\hourai.dll (32-bit x86).
 rem Optional env vars:
 rem   VSDEVCMD   path to VsDevCmd.bat (auto-detected via vswhere if unset)
-rem   NOMATCH=1  omit inline_decisions.txt and PE timestamp stamping (for custom/dev builds)
+rem   NOMATCH=1  omit PE timestamp stamping (for custom/dev builds)
 setlocal
 cd /d "%~dp0"
 if not defined VSDEVCMD (
@@ -68,11 +68,8 @@ rc /nologo /fo out\hourai.res %SRC%\hourai.rc
 if errorlevel 1 (echo rc failed & exit /b 1)
 
 set VSLIBS=kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib
-for %%I in ("%SRC%") do set SRCABS=%%~fI
-set INLDEC=/d2:-InlineDecisions:%SRCABS%\inline_decisions.txt
-if defined NOMATCH set INLDEC=
 
-link /nologo /MANIFEST:EMBED /MANIFESTUAC:NO /DLL /LTCG /BASE:0x10000000 /MAP:out\h.map /OUT:out\hourai.dll %INLDEC% ^
+link /nologo /MANIFEST:EMBED /MANIFESTUAC:NO /DLL /LTCG /BASE:0x10000000 /MAP:out\h.map /OUT:out\hourai.dll ^
   out\hourai.obj out\pch.obj ^
   out\imgui.obj out\imgui_draw.obj out\imgui_impl_dx9.obj out\imgui_impl_win32.obj out\imgui_tables.obj out\imgui_widgets.obj ^
   out\kiero.obj out\buffer.obj out\hde32.obj out\hook.obj out\trampoline.obj out\scan.obj ^

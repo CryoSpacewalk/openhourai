@@ -3381,11 +3381,9 @@ static void ShowDemoWindowPopups()
 
 // Dummy data structure that we use for the Table demo.
 // (pre-C++11 doesn't allow us to instantiate ImVector<MyItem> template if this structure if defined inside the demo function)
-// hourai EMULATION (round 86): the demo's MyItem::s_current_sort_specs as COMDAT data, so /OPT:REF drops the never-read
-// slot like the original (an anonymous-namespace static stays in .bss; round 76 used /Gw on the separate demo object).
-// Pre-edit copy: imgui_match/imgui_demo.cpp.orig_pre_r86.
+// hourai: C++17 inline COMDAT replaces MyItem::s_current_sort_specs so /OPT:REF drops the unread .bss slot without /Gw.
 struct ImGuiTableSortSpecs;
-__declspec(selectany) const ImGuiTableSortSpecs* g_hourai_sort_specs = NULL;
+inline const ImGuiTableSortSpecs* g_hourai_sort_specs = NULL;
 
 namespace
 {
@@ -3415,7 +3413,7 @@ struct MyItem
     // In your own use case you would probably pass the sort specs to your sorting/comparing functions directly and not use a global.
     // We could technically call ImGui::TableGetSortSpecs() in CompareWithSortSpecs(), but considering that this function is called
     // very often by the sorting algorithm it would be a little wasteful.
-    // hourai EMULATION (round 86): the static member s_current_sort_specs is the selectany global g_hourai_sort_specs (see above the namespace)
+    // hourai: static member s_current_sort_specs moved to inline g_hourai_sort_specs above
 
     // Compare function to be used by qsort()
     static int IMGUI_CDECL CompareWithSortSpecs(const void* lhs, const void* rhs)

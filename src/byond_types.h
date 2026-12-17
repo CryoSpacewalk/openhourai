@@ -38,7 +38,7 @@ static_assert(offsetof(ByondDisplayRec, colorMatrix) == 0xa4, "ByondDisplayRec::
 static_assert(offsetof(ByondDisplayRec, firstObj) == 0xae, "ByondDisplayRec::firstObj");
 static_assert(offsetof(ByondDisplayRec, lastObj) == 0xb0, "ByondDisplayRec::lastObj");
 
-// BYOND world view header (at g_curWorld)
+// BYOND world view header (at g_mapWorld)
 struct ByondWorld {
     unsigned char    _pad00[0x04];
     ByondDisplayRec* records;       // +0x04
@@ -66,7 +66,7 @@ static_assert(offsetof(ByondTypeRec, safeguardFlags) == 0x41, "ByondTypeRec::saf
 static_assert(offsetof(ByondTypeRec, minHealthLevel) == 0x97, "ByondTypeRec::minHealthLevel");
 static_assert(offsetof(ByondTypeRec, lightMaskField) == 0xa8, "ByondTypeRec::lightMaskField");
 
-// BYOND game object (at *g_gameObjOn)
+// BYOND game object (at *g_gameObjectRef)
 struct ByondGameObj {
     unsigned char _pad000[0x21c];
     unsigned      sightFlags;       // +0x21c
@@ -78,7 +78,7 @@ static_assert(offsetof(ByondGameObj, sightFlags) == 0x21c, "ByondGameObj::sightF
 static_assert(offsetof(ByondGameObj, lightLevel) == 0x221, "ByondGameObj::lightLevel");
 static_assert(offsetof(ByondGameObj, safeguardLimit) == 0x222, "ByondGameObj::safeguardLimit");
 
-// DreamSeeker client viewport object (at g_theGameClientObj)
+// DreamSeeker client viewport object (at g_gameClientPtr)
 struct ByondClientView {
     unsigned char _pad000[0x200];
     int           viewportX;        // +0x200
@@ -102,8 +102,6 @@ static_assert(offsetof(ByondClickParams, x) == 0x20, "ByondClickParams::x");
 static_assert(offsetof(ByondClickParams, y) == 0x22, "ByondClickParams::y");
 
 // Zero-cost typed views (preserve underlying global/parameter mangled types)
-inline ByondDisplayRec*        AsDisplay(unsigned char* p)       { return reinterpret_cast<ByondDisplayRec*>(p); }
-inline const ByondDisplayRec*  AsDisplay(const unsigned char* p) { return reinterpret_cast<const ByondDisplayRec*>(p); }
 inline ByondWorld*             AsWorld(unsigned char* p)         { return reinterpret_cast<ByondWorld*>(p); }
 inline ByondTypeRec*           AsTypeRec(int* p)                 { return reinterpret_cast<ByondTypeRec*>(p); }
 inline ByondGameObj*           AsGameObj(unsigned char* p)       { return reinterpret_cast<ByondGameObj*>(p); }

@@ -1,10 +1,7 @@
-// FUN_10006850: load one record; write its defaults if the file or the section is missing. A Hotkey member
-// (thiscall). Shape read from the decompile/disassembly: the FILE* from the existence probe is never closed; the
-// section test is an inlined strcmp against "-1"; buf is then cleared with sprintf(buf, "") (FUN_10001db0, literal
-// 0x1004a6e6); every field is stoi(std::string(buf)) inline; the key is built in place (no helper) and move-assigned.
+// Loads one hotkey from the INI, saving defaults if missing (FILE* intentionally unclosed, matching original).
 void Hotkey::Load(const char* ini) {
     FILE* f = fopen(ini, "r");
-    if (!f) Save(ini);                                   // no INI at all: write this record's defaults
+    if (!f) Save(ini);
     char buf[12];
     GetPrivateProfileStringA(section.c_str(), "vk_code", "-1", buf, sizeof buf, ini);
     if (strcmp(buf, "-1") == 0) Save(ini);              // section missing: write defaults, then read normally
@@ -20,113 +17,99 @@ void Hotkey::Load(const char* ini) {
     GetPrivateProfileStringA(section.c_str(), "alt", "0", buf, sizeof buf, ini);
     alt = std::stoi(buf);
     key = std::to_string(vk_code) + std::to_string(shift) + std::to_string(ctrl) + std::to_string(alt);
-    gHotkeyMap[key] = this;                             // FUN_1000e850 operator[]
-    g_bHotkeyList.push_back(this);                        // FUN_100126b0
+    gHotkeyMap[key] = this;
+    g_bHotkeyList.push_back(this);
 }
 
-// ---- 100070f0: virtual-key code -> display name -----------------------------------------------
 const char* __fastcall KeyName(UINT vk) {
     switch (vk) {
-    case 1: return "Mouse 1";  case 2: return "Mouse 2";  case 4: return "Mouse 3";
-    case 5: return "Mouse 4";  case 6: return "Mouse 5";
-    case 8: case 9: return "Tab";           case 0x0d: return "Enter";   case 0x13: return "Pause";
-    case 0x14: return "Caps Lock";          case 0x1b: return "Escape";  case 0x20: return "Space";
-    case 0x21: return "Page Up";            case 0x22: return "Page Down";
-    case 0x23: return "End";                case 0x24: return "Home";
-    case 0x25: return "Left"; case 0x26: return "Up"; case 0x27: return "Right"; case 0x28: return "Down";
-    case 0x2c: return "Print Screen";       case 0x2d: return "Insert";  case 0x2e: return "Delete";
-    case 0x5b: case 0x5c: return "Right Win"; case 0x5d: return "Menu";
-    case 0x60: return "Num 0"; case 0x61: return "Num 1"; case 0x62: return "Num 2"; case 0x63: return "Num 3";
-    case 0x64: return "Num 4"; case 0x65: return "Num 5"; case 0x66: return "Num 6"; case 0x67: return "Num 7";
-    case 0x68: return "Num 8"; case 0x69: return "Num 9";
-    case 0x6a: return "Num *"; case 0x6b: return "Num +"; case 0x6c: return "Separator";
-    case 0x6d: return "Num -"; case 0x6e: return "Num ."; case 0x6f: return "Num /";
-    case 0x90: return "Num Lock";            // before F1 in the original's case-block order (byte_score.py, round 43)
-    case 0x70: return "F1"; case 0x71: return "F2"; case 0x72: return "F3"; case 0x73: return "F4";
-    case 0x74: return "F5"; case 0x75: return "F6"; case 0x76: return "F7"; case 0x77: return "F8";
-    case 0x78: return "F9"; case 0x79: return "F10"; case 0x7a: return "F11"; case 0x7b: return "F12";
-    case 0xa0: return "Left Shift"; case 0xa1: return "Right Shift";
-    case 0xa2: return "Left Ctrl";  case 0xa3: return "Right Ctrl";
-    case 0xa4: return "Left Alt";   case 0xa5: return "Right Alt";
-    case 0xad: return "Vol Mute"; case 0xae: return "Vol Down"; case 0xaf: return "Vol Up";
-    case 0xb0: return "Next Track"; case 0xb1: return "Prev Track";
-    case 0xb2: return "Media Stop"; case 0xb3: return "Play/Pause";
-    default: break;   // remaining codes: GetKeyNameTextA(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC) << 16, ...)
+    case VK_LBUTTON:  return "Mouse 1"; case VK_RBUTTON:  return "Mouse 2"; case VK_MBUTTON:  return "Mouse 3";
+    case VK_XBUTTON1: return "Mouse 4"; case VK_XBUTTON2: return "Mouse 5";
+    case VK_BACK: case VK_TAB: return "Tab";  case VK_RETURN:  return "Enter";   case VK_PAUSE:  return "Pause";
+    case VK_CAPITAL: return "Caps Lock";      case VK_ESCAPE:  return "Escape";  case VK_SPACE:  return "Space";
+    case VK_PRIOR:   return "Page Up";        case VK_NEXT:    return "Page Down";
+    case VK_END:     return "End";            case VK_HOME:    return "Home";
+    case VK_LEFT: return "Left"; case VK_UP: return "Up"; case VK_RIGHT: return "Right"; case VK_DOWN: return "Down";
+    case VK_SNAPSHOT: return "Print Screen";  case VK_INSERT:  return "Insert";  case VK_DELETE: return "Delete";
+    case VK_LWIN: case VK_RWIN: return "Right Win"; case VK_APPS: return "Menu";
+    case VK_NUMPAD0: return "Num 0"; case VK_NUMPAD1: return "Num 1"; case VK_NUMPAD2: return "Num 2"; case VK_NUMPAD3: return "Num 3";
+    case VK_NUMPAD4: return "Num 4"; case VK_NUMPAD5: return "Num 5"; case VK_NUMPAD6: return "Num 6"; case VK_NUMPAD7: return "Num 7";
+    case VK_NUMPAD8: return "Num 8"; case VK_NUMPAD9: return "Num 9";
+    case VK_MULTIPLY: return "Num *"; case VK_ADD: return "Num +"; case VK_SEPARATOR: return "Separator";
+    case VK_SUBTRACT: return "Num -"; case VK_DECIMAL: return "Num ."; case VK_DIVIDE: return "Num /";
+    case VK_NUMLOCK: return "Num Lock";
+    case VK_F1: return "F1"; case VK_F2: return "F2"; case VK_F3: return "F3"; case VK_F4: return "F4";
+    case VK_F5: return "F5"; case VK_F6: return "F6"; case VK_F7: return "F7"; case VK_F8: return "F8";
+    case VK_F9: return "F9"; case VK_F10: return "F10"; case VK_F11: return "F11"; case VK_F12: return "F12";
+    case VK_LSHIFT:   return "Left Shift"; case VK_RSHIFT:   return "Right Shift";
+    case VK_LCONTROL: return "Left Ctrl";  case VK_RCONTROL: return "Right Ctrl";
+    case VK_LMENU:    return "Left Alt";   case VK_RMENU:    return "Right Alt";
+    case VK_VOLUME_MUTE: return "Vol Mute"; case VK_VOLUME_DOWN: return "Vol Down"; case VK_VOLUME_UP: return "Vol Up";
+    case VK_MEDIA_NEXT_TRACK: return "Next Track"; case VK_MEDIA_PREV_TRACK: return "Prev Track";
+    case VK_MEDIA_STOP: return "Media Stop"; case VK_MEDIA_PLAY_PAUSE: return "Play/Pause";
+    default: break;
     }
-    static char buf[256];                                                    // DAT_1005c278
-    UINT sc = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);                        // own statement (call before the pushes)
+    static char buf[256];
+    UINT sc = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
     if (!GetKeyNameTextA(sc << 16, buf, sizeof buf))
-        _snprintf(buf, sizeof buf, "Key 0x%X", vk);   // FUN_10001df0 -> _vsnprintf_l 10001d00 (legacy options |1, not snprintf's |2)
+        _snprintf(buf, sizeof buf, "Key 0x%X", vk);
     return buf;
 }
 
-// FUN_100074e0: one editor row, a Hotkey member (thiscall), called per record by the menu's "Hotkeys" window.
-// Shape from the decompile: the button label is a single ?: full expression (conditional temporaries, flag bits in
-// the EH state), the row has Shift/Ctrl/Alt checkboxes only (no block_input checkbox), and the lookup key is rebuilt
-// inline after the tree node (to_string 10002820 x4, operator+ 10011610 x3).
 void Hotkey::DrawEditor(const char* ini) {
-    if (ImGui::TreeNode(section.c_str())) {              // 1003fdd0
-        if (ImGui::Button(g_bCapturingKey && gCaptureName == key
+    if (ImGui::TreeNode(section.c_str())) {
+        if (ImGui::Button(g_recordingKey && g_captureKeyName == key
                               ? "Press a key..."
                               : (std::string(KeyName(vk_code)) + "##" + key).c_str())) {
-            g_bCapturingKey = true;                       // DAT_1005be65
-            gCaptureName = key;                         // DAT_1005b6d0 (assign with self check, 1000fb90)
+            g_recordingKey = true;
+            g_captureKeyName = key;
         }
-        // "Shift" from .rdata 0x1004b3f0, "Ctrl" built inline (0x6c727443), "Alt" from 0x1004b3f8; "##" = 0x1004a704.
         ImGui::SameLine();
-        ImGui::Checkbox((std::string("Shift") + "##" + key).c_str(), &shift);   // +0x39
+        ImGui::Checkbox((std::string("Shift") + "##" + key).c_str(), &shift);
         ImGui::SameLine();
-        ImGui::Checkbox((std::string("Ctrl") + "##" + key).c_str(), &ctrl);     // +0x3a
+        ImGui::Checkbox((std::string("Ctrl") + "##" + key).c_str(), &ctrl);
         ImGui::SameLine();
-        ImGui::Checkbox((std::string("Alt") + "##" + key).c_str(), &alt);       // +0x3b
-        ImGui::TreePop();                                // 10040450
+        ImGui::Checkbox((std::string("Alt") + "##" + key).c_str(), &alt);
+        ImGui::TreePop();
     }
-    // Every call: rebuild the key; when no capture is active and it changed, move the map entry and persist.
     std::string nk = std::to_string(vk_code) + std::to_string(shift) + std::to_string(ctrl) + std::to_string(alt);
-    if (!g_bCapturingKey) {
+    if (!g_recordingKey) {
         if (nk != key) {
-            gHotkeyMap.erase(key);                      // inlined FNV-1a find + bucket unlink
-            gHotkeyMap[nk] = this;                      // FUN_1000e850
+            gHotkeyMap.erase(key);
+            gHotkeyMap[nk] = this;
             key = nk;
-            Save(ini);                                   // FUN_10006520
+            Save(ini);
         }
     }
 }
 
-// Round 69: the second half of the global containers, defined right before SubclassProc (10008210) with the TU's
-// first #include <map>: the original emits _Throw_tree_length_error (a non-template inline of <xtree>, placed at its
-// header position) at 0x10008200, after Hotkey::DrawEditor. Definition order (= initializer order) unchanged.
 #include <map>
-std::map<int, std::map<int, std::vector<Wrapper*>>> g_grid_3;  // 0x1005bf68 per-cell index
-std::vector<unsigned long long> g_friends;                    // 0x1005c210: kind | (id << 32) per friend (round 54)
-std::string g_unusedString;                                  // DAT_1005b6e8: never read in the original, only destroyed
+std::map<int, std::map<int, std::vector<Wrapper*>>> g_spatialGrid;
+std::vector<unsigned long long> g_friends;
+std::string g_unusedString;
 
-// Highlight objects written to a display record's +0x30 by FramePass. 0x48 bytes, zeroed, then flags 0x103,
-// 0x1f, 2.0f and an ABGR colour at +0x24; each creation bumps the debug "fcc" counter (DAT_1005be58).
-extern long long fcc;
+// Highlight effect written to a display record's colorFx slot by FramePass.
 struct ColorFx {
-    unsigned char type;    // +0x00 (3)
-    unsigned char state;   // +0x01 (1)
-    int kind;              // +0x04
-    float scale;           // +0x08
-    char pad0[0x18];       // +0x0c
-    unsigned color;        // +0x24
-    char pad1[0x20];       // +0x28
-    // Round 226 (M3 Phase 1): 3-arg constructor (kind, scale, color) retires __forceinline — LTCG naturally inlines
-    // all 3 startup allocations via constant-argument benefit bonus.
+    unsigned char type;
+    unsigned char state;
+    int kind;
+    float scale;
+    char pad0[0x18];
+    unsigned color;
+    char pad1[0x20];
     ColorFx(int k, float sc, unsigned c) {
         memset(this, 0, sizeof(*this));
         type = 3;
         state = 1;
-        ++fcc;
+        ++g_freeCountTotal;
         kind = k;
         scale = sc;
         color = c;
     }
 };
 static_assert(sizeof(ColorFx) == 0x48, "ColorFx size");
-ColorFx* g_colAimbot = new ColorFx(0x1f, 2.0f, 0xff0000ff);              // 0x1005c1c8 red
-ColorFx* g_colFriendOn = new ColorFx(0x1f, 2.0f, 0xff00ff00);              // 0x1005bf14 green
-ColorFx* g_mColSelected = new ColorFx(0x1f, 2.0f, 0xffff00ff);            // 0x1005bf60 magenta
+ColorFx* g_colAimbot = new ColorFx(0x1f, 2.0f, 0xff0000ff);
+ColorFx* g_highlightFriend = new ColorFx(0x1f, 2.0f, 0xff00ff00);
+ColorFx* gSelectedFxTint = new ColorFx(0x1f, 2.0f, 0xffff00ff);
 
 

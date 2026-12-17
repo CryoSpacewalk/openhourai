@@ -26,7 +26,7 @@ Size   = 386,560 bytes
   - Windows SDK `10.0.22621.0`
   - Python 3 (only for `tools/set_timestamp.py`, which sets the 8-byte PE link timestamp `0x6ACDBC39`)
 - **For custom / non-matching development builds:**
-  - Any recent Visual Studio 2022 x86 C++ toolset (`set NOMATCH=1` skips `inline_decisions.txt` and timestamp stamping)
+  - Any recent Visual Studio 2022 x86 C++ toolset (`set NOMATCH=1` skips PE timestamp stamping)
 
 ## Building
 
@@ -42,7 +42,7 @@ Verify the exact SHA256:
 certutil -hashfile out\hourai.dll SHA256
 ```
 
-For a normal development build without matching-only pins or timestamp stamping:
+For a normal development build without PE timestamp stamping:
 
 ```bat
 set NOMATCH=1
@@ -60,9 +60,9 @@ build_detours.bat "C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0"
 ## Project Layout
 
 - `src/` — native C++ author source:
-  - `hourai.cpp` — main translation unit directly `#include`ing 12 modular `src/*.inl` files in original definition order
+  - `hourai.cpp` — main translation unit directly `#include`ing 11 modular `src/*.inl` files in original definition order
   - `byond_types.h` — compile-time `static_assert`-verified BYOND/DreamSeeker runtime structs (`ByondDisplayRec`, `ByondWorld`, `ByondTypeRec`, `ByondGameObj`, `ByondClientView`, `ByondClickParams`)
-  - `wrapper.h`, `config.h`, `console.h`, `hotkeyrec.h`, `timers.h`, `scan.cpp`, `framework.h`, `pch.h`, `pch.cpp`, `hourai.rc`, `inline_decisions.txt`
+  - `globals.h`, `wrapper.h`, `config.h`, `console.h`, `hotkeyrec.h`, `timers.h`, `scan.cpp`, `framework.h`, `pch.h`, `pch.cpp`, `hourai.rc`
 - `third_party/` — vendored libraries with upstream licenses:
   - **Dear ImGui** `1.84 WIP` (`f99fe72c4`, MIT)
   - **Kiero** `1.2.6` (MIT)
@@ -72,11 +72,10 @@ build_detours.bat "C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0"
 
 ## Exact-Match Notes
 
-All 764 functions compile cleanly as standard C/C++ with zero assembly, zero `__forceinline`, zero linker pragmas, and zero `__declspec(selectany)` in author code. Six localized compiler-matching items are kept solely to preserve the exact SHA256 under MSVC `14.39.33522`:
+All 764 functions compile cleanly as standard C/C++ with **zero assembly**, **zero `/d2:` compiler/linker flags**, **zero `__declspec(noinline)`**, **zero `__forceinline`**, **zero `alignas`**, **zero linker pragmas**, and **zero `__declspec(selectany)`**. A small set of localized compiler-matching items are kept solely to preserve the exact SHA256 under MSVC `14.39.33522`:
 
-1. `src/inline_decisions.txt` (`/d2:-InlineDecisions:`) — pins 4 LTCG inline decisions across 2 functions (`Config::Load` ×2 `~basic_string()`, `DrawMainMenu` ×1 `~basic_string()` and ×1 `-LookupObject`).
-2. `__declspec(noinline)` on `SafeguardAllows` (`src/src/aimbot_world.inl`).
-3. `Wrapper::s_lookup` + `__declspec(nothrow)` on `Wrapper::SetRef` (`src/wrapper.h`) — devirtualized to a direct call and stripped by `/OPT:REF`, preserving exact IPAA behavior in `BuildFrameObjects`.
-4. `UnusedDebugRefs` (`src/hourai.cpp`) — uncalled helper stripped by `/OPT:REF` (0 emitted bytes) preserving LTCG address-exposed / Rich import metadata from dead code in the original TU.
-5. `alignas(8)` on `g_hwndGameVal` (`src/src/preamble_hooks.inl`) — reproduces a 4-byte `.bss` alignment gap at `0x1005be94`.
-6. Two `__declspec(selectany)` lines in vendored ImGui (`GImAllocatorUserData` in `third_party/imgui/imgui.cpp` and `g_hourai_sort_specs` in `third_party/imgui/imgui_demo.cpp`) so `/OPT:REF` drops those two unread `.bss` slots.
+1. `Wrapper` constructor default-parameter `lookup = &LookupObject` + `__declspec(nothrow)` on `Wrapper::SetRef` (`src/wrapper.h`) — devirtualized to a direct `call LookupObject` by LTCG, keeping IPAA read-only on `LookupObject` at other callers while preventing `(char)w->kind` forwarding in `BuildFrameObjects`.
+2. `PollDisabledFeatures` gated by `static constexpr bool kEnableCidReverser = false` (`src/src/hotkeys_config.inl`) — eliminated by LTCG (0 emitted bytes), preserving the dropped USER32 import (Rich header entry) and `.data`/`.bss` metadata from compile-time-disabled code in the original TU.
+3. Single-call `static inline` helpers in `Config::Load` (`src/src/config_impl.inl`) and `SaveSafeguardVal` (`src/src/menu.inl`) — keep MSVC 14.39's `DoInline` candidate ordering identical to the original binary without external inline-decision files.
+4. Two C++17 `inline` variable edits in vendored Dear ImGui (`GImAllocatorUserData` in `third_party/imgui/imgui.cpp` and `g_hourai_sort_specs` in `third_party/imgui/imgui_demo.cpp`; `imgui.h` is unmodified upstream) so `/OPT:REF` drops those two unread `.bss` slots.
+5. `extern template class std::vector<Wrapper*>;` (`src/hourai.cpp`) — preserves original template instantiation ordering before `config.h`.
