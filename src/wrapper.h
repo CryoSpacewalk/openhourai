@@ -6,6 +6,7 @@ inline bool HpInRange(const ByondDisplayRec* d) { int hp = (int)((double)d->hp *
 
 extern long long g_trackedWrappersLive;   // live-wrapper counter ("btc")
 int* LookupObject(Cid r);
+int* ResolveTypeRecord(Cid r);
 struct Wrapper {
     union {
         struct {
@@ -18,11 +19,9 @@ struct Wrapper {
     ByondTypeRec*    typeRec;
     // Explicit four-dword zeroing avoids aggregate SSE init.
     Wrapper() { disp = nullptr; kind = 0; id = 0; typeRec = nullptr; }
-    // Default-parameter lookup keeps IPAA read-only on LookupObject at other callers while preventing
-    // (char)w->kind forwarding across SetRef; LTCG devirtualizes lookup(o) to a direct call LookupObject.
-    explicit Wrapper(ByondDisplayRec* r, int* (*lookup)(Cid) = &LookupObject)
-        : Wrapper() { disp = r; SetRef(r->ref, lookup); ++g_trackedWrappersLive; }
-    __declspec(nothrow) void SetRef(Cid o, int* (*lookup)(Cid)) { ref = o; typeRec = reinterpret_cast<ByondTypeRec*>(lookup(o)); }
+    explicit Wrapper(ByondDisplayRec* r)
+        : Wrapper() { disp = r; SetRef(r->ref); ++g_trackedWrappersLive; }
+    void SetRef(Cid o) { ref = o; typeRec = reinterpret_cast<ByondTypeRec*>(ResolveTypeRecord(o)); }
     unsigned long long CidU64() const { return *reinterpret_cast<const unsigned long long*>(this); }
     long long CidI64() const { return *reinterpret_cast<const long long*>(this); }
     unsigned char GetAlpha() const { return disp ? disp->alpha : 0; }

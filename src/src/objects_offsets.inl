@@ -70,6 +70,26 @@ int* LookupObject(Cid r) {
     }
 }
 
+// Type record for a wrapper's reference; each branch writes its result through out.
+int* ResolveTypeRecord(Cid r) {
+    int id = r.id;
+    switch (r.kind) {
+        case 1: { int* res; int** out = &res;
+                  if (r.kind != 1) *out = nullptr;
+                  else if (!id) *out = nullptr;
+                  else { int* entry = (int*)(*(int**)g_objTableA)[id];
+                         if (!entry) *out = nullptr; else { entry += 1; if (!entry) *out = nullptr; else *out = TypeRecord(*entry); } }
+                  return res; }
+        case 2: { int* res; int** out = &res;
+                  if (r.kind != 2) *out = nullptr;
+                  else if (!id) *out = nullptr;
+                  else { int* entry = (int*)(*(int**)g_objTableB)[id];
+                         if (!entry) *out = nullptr; else { entry += 1; if (!entry) *out = nullptr; else *out = TypeRecord(*entry); } }
+                  return res; }
+        default: return nullptr;
+    }
+}
+
 // Name from type record if present, else via DungClient::GetCidName.
 const char* ObjectName(Wrapper* e) {
     return !e->typeRec ? g_cidToName(g_gameObjectRef, g_gameObjectRef, e->kind, e->id) : e->typeRec->name;

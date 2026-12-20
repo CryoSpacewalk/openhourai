@@ -178,7 +178,7 @@ void FramePass() {
         // Clear lightMaskField on "Light Mask" planes.
         for (Wrapper* e : g_framePlanes) {
             if (NameHas(e, "Light Mask"))
-                if (int* t = LookupObject(e->ref)) AsTypeRec(t)->lightMaskField = 0;
+                if (int* t = ResolveTypeRecord(e->ref)) AsTypeRec(t)->lightMaskField = 0;
         }
         // Fullbright: fade lighting planes and dim the "LIGHTING" overlay.
         if (g_fullBright) {
