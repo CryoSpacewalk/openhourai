@@ -7,19 +7,13 @@ cd /d "%~dp0"
 if not defined VSDEVCMD (
   set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
   if exist "%VSWHERE%" (
-    for /f "usebackq delims=" %%P in (`"%VSWHERE%" -all -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do (
-      if not defined VSDEVCMD if exist "%%P\VC\Tools\MSVC\14.39.*" if exist "%%P\Common7\Tools\VsDevCmd.bat" set "VSDEVCMD=%%P\Common7\Tools\VsDevCmd.bat"
-    )
-    if not defined VSDEVCMD (
-      for /f "usebackq delims=" %%P in (`"%VSWHERE%" -all -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do (
-        if exist "%%P\Common7\Tools\VsDevCmd.bat" set "VSDEVCMD=%%P\Common7\Tools\VsDevCmd.bat"
-      )
+    for /f "usebackq delims=" %%P in (`"%VSWHERE%" -latest -products * -property installationPath`) do (
+      if exist "%%P\VC\Tools\MSVC" if exist "%%P\Common7\Tools\VsDevCmd.bat" set "VSDEVCMD=%%P\Common7\Tools\VsDevCmd.bat"
     )
   )
 )
 if not defined VSDEVCMD (
   for %%D in (
-    "C:\BuildTools_17.9.3"
     "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools"
     "C:\Program Files\Microsoft Visual Studio\2022\BuildTools"
     "C:\Program Files\Microsoft Visual Studio\2022\Community"
@@ -34,12 +28,13 @@ if not defined VCToolsInstallDir (
     echo ERROR: Visual Studio 2022 / Build Tools not found. Set VSDEVCMD to your VsDevCmd.bat path or run from an x86 Developer Command Prompt.
     exit /b 1
   )
-  call "%VSDEVCMD%" -arch=x86 -host_arch=x64 -vcvars_ver=14.39 -winsdk=10.0.22621.0 -no_logo >nul 2>&1
+  call "%VSDEVCMD%" -arch=x86 -host_arch=x64 -no_logo >nul 2>&1
   if errorlevel 1 (
-    echo Note: exact 14.39 / 10.0.22621.0 vcvars not found, falling back to the default x86 toolchain.
-    call "%VSDEVCMD%" -arch=x86 -host_arch=x64 -no_logo >nul 2>&1
+    echo ERROR: "%VSDEVCMD%" failed to set up the x86 toolchain.
+    exit /b 1
   )
 )
+echo Using MSVC %VCToolsVersion%, Windows SDK %WindowsSDKVersion%
 
 set CF=/O2 /Oy- /GS- /MD /GL /EHsc /GR- /DNDEBUG /D_WINDLL /DUNICODE /D_UNICODE
 set AF=/std:c++20

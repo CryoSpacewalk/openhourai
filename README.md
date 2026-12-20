@@ -25,8 +25,9 @@ C++ source of `hourai.dll` (**Hourai ver. 4.15.1667**, 32-bit x86), reconstructe
 
 ## Build Requirements
 
-- Visual Studio 2022 with the x86 C++ toolset. `build.bat` prefers MSVC `14.39` (`-vcvars_ver=14.39`) with Windows SDK
-  `10.0.22621.0`, the toolchain of the original build, and falls back to the default toolset otherwise.
+- Visual Studio 2022 (or its Build Tools) with the x86 C++ toolset and a Windows 10/11 SDK. Any recent version works;
+  `build.bat` uses the newest installed toolset. (The exact toolchain of the original release, MSVC `14.39` with SDK
+  `10.0.22621.0`, only matters for reproducing it from the `bitperfect` branch.)
 
 ## Building
 
@@ -38,11 +39,14 @@ build.bat
 
 ### Rebuilding `detours.lib` (Optional)
 
-A prebuilt `third_party\detours\lib.X86\detours.lib` (Microsoft Detours commit `24357c6`, x86 stock `nmake` build) is included for convenience. To rebuild it from `third_party\detours\src` with exact `.rdata` ordering, pass Windows SDK `10.0.19041` headers (e.g. from the `Microsoft.Windows.SDK.CPP` NuGet package — SDK `10.0.22621` headers swap `_DETOUR_EXE_RESTORE_GUID` and `"!"` in `.rdata`):
+A prebuilt `third_party\detours\lib.X86\detours.lib` (Microsoft Detours commit `24357c6`, x86 stock `nmake` build) is included for convenience. To rebuild it from `third_party\detours\src` with the default Windows SDK:
 
 ```bat
-build_detours.bat "C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0"
+build_detours.bat
 ```
+
+Optionally pass a Windows SDK `Include` root to build against specific headers. The included library was built with SDK
+`10.0.19041` headers, e.g. `build_detours.bat "C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0"`.
 
 ## Project Layout
 
