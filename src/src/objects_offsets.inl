@@ -12,10 +12,10 @@ static std::string ExeDir() {
 HMODULE g_hostModulePtr = GetModuleHandleA("dreamseeker.exe");
 HMODULE g_byondcoreModule = GetModuleHandleA("byondcore.dll");
 static HMODULE g_byondwinModule = GetModuleHandleA("byondwin.dll");
-unsigned char* g_mapWorld = reinterpret_cast<unsigned char*>(g_byondcoreModule) + 0x413d60;
-int** g_objTableA = reinterpret_cast<int**>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414140);
-int** g_objTableB = reinterpret_cast<int**>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414144);
-int** g_typeTable = reinterpret_cast<int**>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414190);
+ByondWorld* g_mapWorld = reinterpret_cast<ByondWorld*>(reinterpret_cast<char*>(g_byondcoreModule) + 0x413d60);
+ByondObjRec*** g_objTableA = reinterpret_cast<ByondObjRec***>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414140);
+ByondObjRec*** g_objTableB = reinterpret_cast<ByondObjRec***>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414144);
+ByondTypeRec*** g_typeTable = reinterpret_cast<ByondTypeRec***>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414190);
 int*  g_typeEntryCount = reinterpret_cast<int*>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414194);
 short* g_selfX = reinterpret_cast<short*>(reinterpret_cast<char*>(g_byondcoreModule) + 0x412b40);
 short* g_playerTileY = reinterpret_cast<short*>(reinterpret_cast<char*>(g_byondcoreModule) + 0x412b44);
@@ -40,51 +40,51 @@ static bool (*oLoadMap)(int, int, int, int) =
     reinterpret_cast<bool (*)(int, int, int, int)>(reinterpret_cast<char*>(g_byondcoreModule) + 0x2e2b0);
 static int (__thiscall* oClientWndMsg)(void*, int, int, int) = reinterpret_cast<int (__thiscall*)(void*, int, int, int)>(reinterpret_cast<char*>(g_hostModulePtr) + 0xeba0);
 
-// Type record by index, validated against record[0].
-int* TypeRecord(int idx) {
+// Type record by index, validated against its own index field.
+ByondTypeRec* TypeRecord(int idx) {
     if (idx > *g_typeEntryCount) return nullptr;
-    int** slot = (int**)((char*)*g_typeTable + idx * 4);
+    ByondTypeRec** slot = &(*g_typeTable)[idx];
     if (!slot) return nullptr;
-    int* rec = *slot;
+    ByondTypeRec* rec = *slot;
     if (!rec) return nullptr;
-    if (rec[0] != idx) return nullptr;
+    if (rec->index != idx) return nullptr;
     return rec;
 }
 
-int* LookupObject(Cid r) {
+ByondTypeRec* LookupObject(Cid r) {
     int id = r.id;
     switch (r.kind) {
-        case 1: { int* res;
+        case 1: { ByondTypeRec* res;
                   if (r.kind != 1) res = nullptr;
                   else if (!id) res = nullptr;
-                  else { int* entry = (int*)(*(int**)g_objTableA)[id];
-                         if (!entry) res = nullptr; else { entry += 1; if (!entry) res = nullptr; else res = TypeRecord(*entry); } }
+                  else { ByondObjRec* obj = (*g_objTableA)[id];
+                         if (!obj) res = nullptr; else { int* typeIdx = &obj->typeIndex; if (!typeIdx) res = nullptr; else res = TypeRecord(*typeIdx); } }
                   return res; }
-        case 2: { int* res;
+        case 2: { ByondTypeRec* res;
                   if (r.kind != 2) res = nullptr;
                   else if (!id) res = nullptr;
-                  else { int* entry = (int*)(*(int**)g_objTableB)[id];
-                         if (!entry) res = nullptr; else { entry += 1; if (!entry) res = nullptr; else res = TypeRecord(*entry); } }
+                  else { ByondObjRec* obj = (*g_objTableB)[id];
+                         if (!obj) res = nullptr; else { int* typeIdx = &obj->typeIndex; if (!typeIdx) res = nullptr; else res = TypeRecord(*typeIdx); } }
                   return res; }
         default: return nullptr;
     }
 }
 
 // Type record for a wrapper's reference; each branch writes its result through out.
-int* ResolveTypeRecord(Cid r) {
+ByondTypeRec* ResolveTypeRecord(Cid r) {
     int id = r.id;
     switch (r.kind) {
-        case 1: { int* res; int** out = &res;
+        case 1: { ByondTypeRec* res; ByondTypeRec** out = &res;
                   if (r.kind != 1) *out = nullptr;
                   else if (!id) *out = nullptr;
-                  else { int* entry = (int*)(*(int**)g_objTableA)[id];
-                         if (!entry) *out = nullptr; else { entry += 1; if (!entry) *out = nullptr; else *out = TypeRecord(*entry); } }
+                  else { ByondObjRec* obj = (*g_objTableA)[id];
+                         if (!obj) *out = nullptr; else { int* typeIdx = &obj->typeIndex; if (!typeIdx) *out = nullptr; else *out = TypeRecord(*typeIdx); } }
                   return res; }
-        case 2: { int* res; int** out = &res;
+        case 2: { ByondTypeRec* res; ByondTypeRec** out = &res;
                   if (r.kind != 2) *out = nullptr;
                   else if (!id) *out = nullptr;
-                  else { int* entry = (int*)(*(int**)g_objTableB)[id];
-                         if (!entry) *out = nullptr; else { entry += 1; if (!entry) *out = nullptr; else *out = TypeRecord(*entry); } }
+                  else { ByondObjRec* obj = (*g_objTableB)[id];
+                         if (!obj) *out = nullptr; else { int* typeIdx = &obj->typeIndex; if (!typeIdx) *out = nullptr; else *out = TypeRecord(*typeIdx); } }
                   return res; }
         default: return nullptr;
     }
@@ -113,9 +113,9 @@ static bool IsLightingPlaneName(Wrapper* e) {
 
 static std::vector<Wrapper*> BuildPlanes() {
     std::vector<Wrapper*> planes;
-    short cnt = (short)AsWorld(g_mapWorld)->planeCount;
+    short cnt = (short)g_mapWorld->planeCount;
     for (int i = 0; i < cnt; i++) {
-        ByondDisplayRec* rec = &AsWorld(g_mapWorld)->records[i];
+        ByondDisplayRec* rec = &g_mapWorld->records[i];
         Wrapper* w = new Wrapper(rec);
         planes.push_back(w);
     }
@@ -144,14 +144,14 @@ static bool FindOffsets() {
     } else if (auto* q = (uintptr_t*)PatternScan("byondcore.dll", "A3 ?? ?? ?? ?? A3 ?? ?? ?? ?? 85 C9", 1)) {
         ++n; g_playerTileY = (short*)(*q + 2);
     }
-    grab((void*&)g_gameObjectRef, "byondcore.dll",
+    grab(reinterpret_cast<void*&>(g_gameObjectRef), "byondcore.dll",
          "8B 0D ?? ?? ?? ?? 85 C9 74 15 8B 09 85 C9 74 0F 8B 01 68 ?? ?? ?? ?? 6A 00 FF 90 ?? ?? ?? ?? 85 DB", 2);
     auto fn = [&](void*& dst, const char* mod, const char* pat) {
         if (uintptr_t a = PatternScan(mod, pat, 0)) { ++n; dst = (void*)a; }
     };
     fn(oBlocked, "dreamseeker.exe", "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 81 EC ?? ?? ?? ?? A1 ?? ?? ?? ?? 33 C5 89 45 F0 53 56 57 50 8D 45 F4 64 A3 00 00 00 00 33 DB");
-    fn((void*&)oLoadMap, "byondcore.dll", "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 81 EC ?? ?? ?? ?? A1 ?? ?? ?? ?? 33 C5 89 45 F0 56 57 50 8D 45 F4 64 A3 00 00 00 00 8B 7D ?? BE");
-    fn((void*&)oClientWndMsg, "dreamseeker.exe", "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 51 56 57 A1 ?? ?? ?? ?? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B F9 89 7D F0");
+    fn(reinterpret_cast<void*&>(oLoadMap), "byondcore.dll", "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 81 EC ?? ?? ?? ?? A1 ?? ?? ?? ?? 33 C5 89 45 F0 56 57 50 8D 45 F4 64 A3 00 00 00 00 8B 7D ?? BE");
+    fn(reinterpret_cast<void*&>(oClientWndMsg), "dreamseeker.exe", "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 51 56 57 A1 ?? ?? ?? ?? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B F9 89 7D F0");
     return n == 11;
 }
 

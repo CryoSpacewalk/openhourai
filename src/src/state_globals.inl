@@ -10,7 +10,7 @@ ClickRef g_selected;
 long long g_trackedWrappersLive;
 unsigned long g_spoofTargetCidCfg;
 void* g_clientWindowMain;
-int* g_gameClientPtr;
+ByondClientView* g_gameClientPtr;
 char g_cachedHashHex[0x21];
 unsigned long g_savedCid;
 
@@ -36,7 +36,7 @@ bool  g_hotkeyEditorUi;
 bool  g_hlFriends = true;
 float g_fontScale = 1.0f;
 
-// CID CRC-32 tables (polynomial 0xAF, MSB first): 32-bit copy in .data, 16-bit copy in .rdata (read by CidOf).
+// CID CRC-32 tables (polynomial 0xAF, MSB first): a 32-bit table and a read-only 16-bit copy (read by CidOf).
 unsigned int g_cidTableWide[256] = {
     0x0000, 0x00af, 0x015e, 0x01f1, 0x02bc, 0x0213, 0x03e2, 0x034d,
     0x0578, 0x05d7, 0x0426, 0x0489, 0x07c4, 0x076b, 0x069a, 0x0635,
@@ -71,7 +71,7 @@ unsigned int g_cidTableWide[256] = {
     0x6350, 0x63ff, 0x620e, 0x62a1, 0x61ec, 0x6143, 0x60b2, 0x601d,
     0x6628, 0x6687, 0x6776, 0x67d9, 0x6494, 0x643b, 0x65ca, 0x6565,
 };
-unsigned short g_cidTable16[256] = {
+const unsigned short g_cidTable16[256] = {
     0x0000, 0x00af, 0x015e, 0x01f1, 0x02bc, 0x0213, 0x03e2, 0x034d,
     0x0578, 0x05d7, 0x0426, 0x0489, 0x07c4, 0x076b, 0x069a, 0x0635,
     0x0af0, 0x0a5f, 0x0bae, 0x0b01, 0x084c, 0x08e3, 0x0912, 0x09bd,

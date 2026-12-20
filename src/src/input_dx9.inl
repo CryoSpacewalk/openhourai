@@ -148,7 +148,7 @@ int ForwardToImGui(int /*nCode*/, unsigned msg, void* data, char isMouse) {
             if (kb->vkCode == VK_SHIFT   || kb->vkCode == VK_LSHIFT   || kb->vkCode == VK_RSHIFT)   io.KeyShift = down;
             if (kb->vkCode == VK_MENU    || kb->vkCode == VK_LMENU    || kb->vkCode == VK_RMENU)    io.KeyAlt   = down;
             if (!io.WantCaptureKeyboard) return 1;
-            return (g_uiVisible != 0) + 1;
+            return g_uiVisible ? 2 : 1;
         }
         case WM_KILLFOCUS:
             memset(io.KeysDown, 0, sizeof io.KeysDown);
@@ -161,9 +161,9 @@ int ForwardToImGui(int /*nCode*/, unsigned msg, void* data, char isMouse) {
 }
 
 HRESULT __stdcall hkPresent(IDirect3DDevice9* dev, const RECT* a, const RECT* b, HWND w, const RGNDATA* r) {
-    static bool g_first = true;
-    if (g_first) {
-        g_first = false;
+    static bool firstCall = true;
+    if (firstCall) {
+        firstCall = false;
         D3DDEVICE_CREATION_PARAMETERS cp; dev->GetCreationParameters(&cp);
         g_oWndProc = (WNDPROC)SetWindowLongW(cp.hFocusWindow, GWL_WNDPROC, (LONG)SubclassProc);
         g_clientWindowMain = cp.hFocusWindow;
@@ -194,8 +194,8 @@ HRESULT __stdcall hkPresent(IDirect3DDevice9* dev, const RECT* a, const RECT* b,
         ImGui_ImplWin32_NewFrame();
         ImGuiIO& fio = ImGui::GetIO();
         if (g_gameClientPtr) {
-            fio.MousePos.x -= (float)AsClientView(g_gameClientPtr)->viewportX;
-            fio.MousePos.y -= (float)AsClientView(g_gameClientPtr)->viewportY;
+            fio.MousePos.x -= (float)g_gameClientPtr->viewportX;
+            fio.MousePos.y -= (float)g_gameClientPtr->viewportY;
         }
         ImGui::NewFrame();
         DrawMainMenu();
@@ -228,7 +228,7 @@ DWORD UiThread(LPVOID) {
 Config g_config;
 RollingAvg g_tickTimerClock;
 RollingAvg g_buildTimer;
-long long g_freeCountTotal;
+long long g_effectsCreated;
 std::vector<std::string> g_strings = {
     "PUNCH NAZIS !", "Trans rights are human rights !", "All Cops Are Bastards", "FREE PALESTINE!",
     "Black Lives Matter!", "FIGHT FASCISM!", "Trump is a felon", "Protect trans kids", "Goodnight Alt-Right",

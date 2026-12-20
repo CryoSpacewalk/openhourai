@@ -2,10 +2,10 @@ enum class SafeguardStatus { Allowed, Flagged, LowHealth, Blocked };
 
 static SafeguardStatus CheckSafeguard(Cid r) {
     if (!g_safeguard) return SafeguardStatus::Allowed;
-    int* type = LookupObject(r);
+    ByondTypeRec* type = LookupObject(r);
     if (!type) return SafeguardStatus::Allowed;
-    if (AsTypeRec(type)->safeguardFlags & 0x30) return SafeguardStatus::Flagged;
-    if (AsTypeRec(type)->minHealthLevel < 10) return SafeguardStatus::LowHealth;
+    if (type->IsFlagged()) return SafeguardStatus::Flagged;
+    if (type->HasLowHealth()) return SafeguardStatus::LowHealth;
     return SafeguardAllows(r) ? SafeguardStatus::Allowed : SafeguardStatus::Blocked;
 }
 
@@ -112,8 +112,8 @@ void DrawMainMenu() {
             }
         }
         ImGui::Text("avg mmi: %.1f \xc2\xb5s (st: %.1f) (%.3f/o)", g_tickTimerClock.Average(), g_buildTimer.Average(),
-                    g_buildTimer.Average() / (double)(long long)g_trackedWrappersLive);
-        ImGui::Text("btc:%lld fcc:%lld", (long long)g_trackedWrappersLive, g_freeCountTotal);
+                    g_buildTimer.Average() / (double)g_trackedWrappersLive);
+        ImGui::Text("btc:%lld fcc:%lld", g_trackedWrappersLive, g_effectsCreated);
     }
     ImGui::End();
 

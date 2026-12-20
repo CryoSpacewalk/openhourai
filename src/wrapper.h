@@ -5,8 +5,8 @@
 inline bool HpInRange(const ByondDisplayRec* d) { int hp = (int)((double)d->hp * 100.05); return hp >= 380 && hp <= 500; }
 
 extern long long g_trackedWrappersLive;   // live-wrapper counter ("btc")
-int* LookupObject(Cid r);
-int* ResolveTypeRecord(Cid r);
+ByondTypeRec* LookupObject(Cid r);
+ByondTypeRec* ResolveTypeRecord(Cid r);
 struct Wrapper {
     union {
         struct {
@@ -14,16 +14,18 @@ struct Wrapper {
             int   id;      // +4   record+0x10
         };
         Cid ref;        // +0   the same 8 bytes as a by-value reference
+        unsigned long long bits;
     };
     ByondDisplayRec* disp;
     ByondTypeRec*    typeRec;
-    // Explicit four-dword zeroing avoids aggregate SSE init.
+    // Empty wrapper: no display record, null reference, no type record.
     Wrapper() { disp = nullptr; kind = 0; id = 0; typeRec = nullptr; }
     explicit Wrapper(ByondDisplayRec* r)
         : Wrapper() { disp = r; SetRef(r->ref); ++g_trackedWrappersLive; }
-    void SetRef(Cid o) { ref = o; typeRec = reinterpret_cast<ByondTypeRec*>(ResolveTypeRecord(o)); }
-    unsigned long long CidU64() const { return *reinterpret_cast<const unsigned long long*>(this); }
-    long long CidI64() const { return *reinterpret_cast<const long long*>(this); }
+    ~Wrapper() { --g_trackedWrappersLive; }
+    void SetRef(Cid o) { ref = o; typeRec = ResolveTypeRecord(o); }
+    unsigned long long CidU64() const { return bits; }
+    long long CidI64() const { return (long long)bits; }
     unsigned char GetAlpha() const { return disp ? disp->alpha : 0; }
     short GetX() const { return !disp ? 0 : disp->x; }
     short GetY() const { return !disp ? 0 : disp->y; }

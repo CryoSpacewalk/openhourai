@@ -1,4 +1,4 @@
-// Hotkey record definition, included from config_impl.inl after Config::MigrateOldSpoofSection.
+// Hotkey record type used by Config.
 #pragma once
 #include <windows.h>
 #include <string>

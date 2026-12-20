@@ -2,21 +2,35 @@
 
 int __stdcall hkIsByondMember(int) { return 1; }
 
-char __fastcall hkGenMouseMove(int ec, int ed, ClickEvent* e) {
+char __fastcall hkGenMouseMove(void* ec, void* ed, ClickEvent* e) {
     RememberClick(e);
     if (g_safeguard && SafeguardBlocks())
         return 0;
     return oMouseMovedCommand(ec, ed, e);
 }
 
-char __fastcall hkGenMouseOver(int ec, int ed, ClickEvent* e) {
+char __fastcall hkGenMouseOver(void* ec, void* ed, ClickEvent* e) {
     RememberClick(e);
     if (g_safeguard && SafeguardBlocks())
         return 0;
     return oOnHoverFunc(ec, ed, e);
 }
 
-int __fastcall hkGenMouseDown(int ec, int ed, ClickEvent* e) {
+// New selection for a select-click on c; false when the click would not change it.
+static bool PickSelection(ByondClickParams* c, ClickRef& sel) {
+    if ((char)c->cid.kind != 1) {
+        if (!(g_selected.id | g_selected.kind)) return false;
+        sel = ClickRef{};
+    } else {
+        long long me = 0;
+        ReadPlayerCid(&me);
+        if ((unsigned long long)me >> 32 == c->cid.CidU64() >> 32) return false;
+        sel = c->cid;
+    }
+    return true;
+}
+
+int __fastcall hkGenMouseDown(void* ec, void* ed, ClickEvent* e) {
     ByondClickParams* c = AsClick(e);
     if (g_targetSelectEnabled) {
         bool hit;
@@ -24,20 +38,12 @@ int __fastcall hkGenMouseDown(int ec, int ed, ClickEvent* e) {
         else hit = !(c->mods & 0x38) && (c->mods & 0x04);
         if (hit) {
             ClickRef sel;
-            if ((char)c->cid.kind != 1) {
-                if (!(g_selected.id | g_selected.kind)) goto pass;
-                sel = ClickRef{};
-            } else {
-                long long me = 0;
-                ReadPlayerCid(&me);
-                if ((unsigned long long)me >> 32 == c->cid.CidU64() >> 32) goto pass;
-                sel = c->cid;
+            if (PickSelection(c, sel)) {
+                g_selected = sel;
+                g_didRedirect = true; return 0;
             }
-            g_selected = sel;
-            g_didRedirect = true; return 0;
         }
     }
-pass:
     if (g_autoAim && (!g_holdSideMouseReq || g_mouse45Held) && c->x != -1 && c->y != -1) {
         g_didRedirect = RedirectClick(c->x, c->y, false, c->mods, c->cid.CidU64());
         if (g_didRedirect) return 0;
@@ -50,7 +56,7 @@ pass:
     return oGenMouseDownCommand(ec, ed, e);
 }
 
-int __fastcall hkGenMouseUp(int ec, int ed, ClickEvent* e) {
+int __fastcall hkGenMouseUp(void* ec, void* ed, ClickEvent* e) {
     g_haveCursor = false;
     if (g_didRedirect) return 0;
     RememberClick(e);
@@ -58,7 +64,7 @@ int __fastcall hkGenMouseUp(int ec, int ed, ClickEvent* e) {
     return oGenMouseUp(ec, ed, e);
 }
 
-int __fastcall hkGenClick(int ec, int ed, ClickEvent* e) {
+int __fastcall hkGenClick(void* ec, void* ed, ClickEvent* e) {
     if (g_didRedirect) return 0;
     RememberClick(e);
     if (g_safeguard && SafeguardBlocks()) return 0;
@@ -82,7 +88,7 @@ int hkNoOp() { return 0; }
 int __fastcall hkWndMsg(void* self, void* edx, int msg, int a, int b) {
     int r = oClientWndMsg(self, msg, a, b);
     if (msg == 1000 && g_uiAutoStart) {
-        g_gameClientPtr = (int*)self;
+        g_gameClientPtr = (ByondClientView*)self;
         CreateThread(nullptr, 0, (LPTHREAD_START_ROUTINE)UiThread, nullptr, 0, nullptr);
     }
     return r;

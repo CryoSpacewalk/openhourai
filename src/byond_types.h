@@ -1,11 +1,11 @@
 // Typed views of internal BYOND / DreamSeeker runtime structures (32-bit x86).
 // Field offsets and struct sizes follow the client's in-memory layout (BYOND build 1667+).
 #pragma once
+#include <cstddef>
 
 // BYOND client id (DSStat/DungClient "Cid"): 8 bytes, kind in the low byte, id in the high dword.
 struct Cid { char kind; int id; };
 static_assert(sizeof(Cid) == 8, "Cid is 8 bytes");
-#include <cstddef>
 
 struct ColorFx;
 struct ColorMatrix;
@@ -56,6 +56,12 @@ struct ByondWorld {
 static_assert(offsetof(ByondWorld, records) == 0x04, "ByondWorld::records");
 static_assert(offsetof(ByondWorld, planeCount) == 0x08, "ByondWorld::planeCount");
 
+// BYOND object record (entries of the mob / obj tables)
+struct ByondObjRec {
+    int _hdr;           // +0x00
+    int typeIndex;      // +0x04 (index into the type table)
+};
+
 // BYOND type record (returned by TypeRecord / LookupObject)
 struct ByondTypeRec {
     int           index;            // +0x00
@@ -68,6 +74,8 @@ struct ByondTypeRec {
     unsigned char minHealthLevel;   // +0x97 (< 10 restricted)
     unsigned char _pad98[0x10];
     int           lightMaskField;   // +0xa8 (word 0x2a, cleared for Light Mask)
+    bool IsFlagged() const { return (safeguardFlags & 0x30) != 0; }
+    bool HasLowHealth() const { return minHealthLevel < 10; }
 };
 static_assert(offsetof(ByondTypeRec, name) == 0x04, "ByondTypeRec::name");
 static_assert(offsetof(ByondTypeRec, safeguardLevel) == 0x38, "ByondTypeRec::safeguardLevel");
@@ -104,8 +112,9 @@ struct ClickRef {
     union {
         struct { int kind, id; };
         Cid ref;   // the same 8 bytes by value
+        unsigned long long bits;
     };
-    unsigned long long CidU64() const { return *reinterpret_cast<const unsigned long long*>(this); }
+    unsigned long long CidU64() const { return bits; }
 };
 
 struct ByondClickParams {
@@ -120,8 +129,5 @@ static_assert(offsetof(ByondClickParams, mods) == 0x14, "ByondClickParams::mods"
 static_assert(offsetof(ByondClickParams, x) == 0x20, "ByondClickParams::x");
 static_assert(offsetof(ByondClickParams, y) == 0x22, "ByondClickParams::y");
 
-// Zero-cost typed views (preserve underlying global/parameter mangled types)
-inline ByondWorld*             AsWorld(unsigned char* p)         { return reinterpret_cast<ByondWorld*>(p); }
-inline ByondTypeRec*           AsTypeRec(int* p)                 { return reinterpret_cast<ByondTypeRec*>(p); }
-inline ByondClientView*        AsClientView(int* p)              { return reinterpret_cast<ByondClientView*>(p); }
+// Typed view of the parameter block behind a ClickEvent*.
 inline ByondClickParams*       AsClick(void* p)                  { return reinterpret_cast<ByondClickParams*>(p); }

@@ -101,7 +101,7 @@ struct ColorFx {
         memset(this, 0, sizeof(*this));
         type = 3;
         state = 1;
-        ++g_freeCountTotal;
+        ++g_effectsCreated;
         kind = k;
         scale = sc;
         color = c;
