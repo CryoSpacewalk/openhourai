@@ -55,9 +55,9 @@ void DrawMainMenu() {
     ImGui::Checkbox("Alt+LMB target select", &g_altLmbSelectEnabled);
 
     if (ImGui::Button(g_fullBright ? "Disable fullbright" : "Enable fullbright")) {   // same logic as the hotkey
-        BYTE* o = *g_gameObjectRef;
-        if (!g_fullBright) { g_storedLightByte = AsGameObj(o)->lightLevel; AsGameObj(o)->lightLevel = 100; }
-        else if (AsGameObj(o)->lightLevel == 'd') AsGameObj(o)->lightLevel = g_storedLightByte;
+        ByondGameObj* o = *g_gameObjectRef;
+        if (!g_fullBright) { g_storedLightByte = o->GetLight(); o->SetLight(100); }
+        else if (o->GetLight() == 'd') o->SetLight(g_storedLightByte);
         g_fullBright = !g_fullBright;
     }
     if (ImGui::Button("Toggle Vision")) SightToggle();

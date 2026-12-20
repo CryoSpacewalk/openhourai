@@ -19,7 +19,7 @@ int** g_typeTable = reinterpret_cast<int**>(reinterpret_cast<char*>(g_byondcoreM
 int*  g_typeEntryCount = reinterpret_cast<int*>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414194);
 short* g_selfX = reinterpret_cast<short*>(reinterpret_cast<char*>(g_byondcoreModule) + 0x412b40);
 short* g_playerTileY = reinterpret_cast<short*>(reinterpret_cast<char*>(g_byondcoreModule) + 0x412b44);
-unsigned char** g_gameObjectRef = reinterpret_cast<unsigned char**>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414524);
+ByondGameObj** g_gameObjectRef = reinterpret_cast<ByondGameObj**>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414524);
 
 AppConsole g_console;
 

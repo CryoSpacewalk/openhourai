@@ -2,7 +2,7 @@
 std::bitset<16> g_sightFlagsMask, g_origSight;
 
 void SightToggle() {
-    unsigned* f = &AsGameObj(*g_gameObjectRef)->sightFlags;
+    unsigned* f = &(*g_gameObjectRef)->sightFlags;
     std::bitset<16> cur(*f & 0xffff);
     switch (g_sightState) {
     case -1:
@@ -129,9 +129,9 @@ static inline bool IsName(const char* s, const char* lit) { if (s) return strcmp
 bool __fastcall RunHotkey(const Hotkey& h) {
     Log("%s [info] Parsing key %s, hotkey: %s", KeyName(h.vk_code), h.section.c_str());
     if (IsName(h.section.c_str(), "fullbright")) {
-        ByondGameObj* o = AsGameObj(*g_gameObjectRef);
-        if (!g_fullBright) { g_storedLightByte = o->lightLevel; o->lightLevel = 100; }
-        else if (o->lightLevel == 'd') o->lightLevel = g_storedLightByte;
+        ByondGameObj* o = *g_gameObjectRef;
+        if (!g_fullBright) { g_storedLightByte = o->GetLight(); o->SetLight(100); }
+        else if (o->GetLight() == 'd') o->SetLight(g_storedLightByte);
         g_fullBright = !g_fullBright;
         Log("%s [info] HK Fullbright toggled");
         return h.block_input;

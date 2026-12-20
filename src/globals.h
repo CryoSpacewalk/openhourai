@@ -21,7 +21,7 @@ extern int**           g_typeTable;
 extern int*            g_typeEntryCount;
 extern short*          g_selfX;
 extern short*          g_playerTileY;
-extern unsigned char** g_gameObjectRef;
+extern ByondGameObj** g_gameObjectRef;
 
 extern long (__thiscall* g_getByondVersion)(void*);
 extern int (__stdcall* oIsByondMemberCmd)(int);

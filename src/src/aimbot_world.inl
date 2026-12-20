@@ -2,7 +2,7 @@
 static bool SafeguardBlocks() {
     Cid r = g_lastClick.ref;
     int* t = LookupObject(r);
-    return t && (int)AsTypeRec(t)->safeguardLevel > (int)AsGameObj(*g_gameObjectRef)->safeguardLimit;
+    return t && (int)AsTypeRec(t)->safeguardLevel > (int)(*g_gameObjectRef)->safeguardLimit;
 }
 
 static void RememberClick(ClickEvent* e) {
@@ -13,7 +13,7 @@ static void RememberClick(ClickEvent* e) {
 static bool SafeguardAllows(Cid r) {
     if (g_safeguard) {
         int* t = LookupObject(r);
-        if (t) return AsTypeRec(t)->safeguardLevel <= (int)AsGameObj(*g_gameObjectRef)->safeguardLimit;
+        if (t) return AsTypeRec(t)->safeguardLevel <= (int)(*g_gameObjectRef)->safeguardLimit;
     }
     return true;
 }

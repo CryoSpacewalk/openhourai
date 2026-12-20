@@ -82,6 +82,8 @@ struct ByondGameObj {
     unsigned char _pad220;
     unsigned char lightLevel;       // +0x221 (100 / 'd' = fullbright)
     unsigned char safeguardLimit;   // +0x222
+    unsigned char GetLight() const { return lightLevel; }
+    void SetLight(unsigned char v) { lightLevel = v; }
 };
 static_assert(offsetof(ByondGameObj, sightFlags) == 0x21c, "ByondGameObj::sightFlags");
 static_assert(offsetof(ByondGameObj, lightLevel) == 0x221, "ByondGameObj::lightLevel");
@@ -121,6 +123,5 @@ static_assert(offsetof(ByondClickParams, y) == 0x22, "ByondClickParams::y");
 // Zero-cost typed views (preserve underlying global/parameter mangled types)
 inline ByondWorld*             AsWorld(unsigned char* p)         { return reinterpret_cast<ByondWorld*>(p); }
 inline ByondTypeRec*           AsTypeRec(int* p)                 { return reinterpret_cast<ByondTypeRec*>(p); }
-inline ByondGameObj*           AsGameObj(unsigned char* p)       { return reinterpret_cast<ByondGameObj*>(p); }
 inline ByondClientView*        AsClientView(int* p)              { return reinterpret_cast<ByondClientView*>(p); }
 inline ByondClickParams*       AsClick(void* p)                  { return reinterpret_cast<ByondClickParams*>(p); }
