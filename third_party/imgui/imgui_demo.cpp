@@ -3381,12 +3381,6 @@ static void ShowDemoWindowPopups()
 
 // Dummy data structure that we use for the Table demo.
 // (pre-C++11 doesn't allow us to instantiate ImVector<MyItem> template if this structure if defined inside the demo function)
-// hourai: C++17 inline COMDAT replaces MyItem::s_current_sort_specs so /OPT:REF drops the unread .bss slot without /Gw.
-struct ImGuiTableSortSpecs;
-inline const ImGuiTableSortSpecs* g_hourai_sort_specs = NULL;
-
-namespace
-{
 // We are passing our own identifier to TableSetupColumn() to facilitate identifying columns in the sorting code.
 // This identifier will be passed down into ImGuiTableSortSpec::ColumnUserID.
 // But it is possible to omit the user id parameter of TableSetupColumn() and just use the column index instead! (ImGuiTableSortSpec::ColumnIndex)
@@ -3413,18 +3407,18 @@ struct MyItem
     // In your own use case you would probably pass the sort specs to your sorting/comparing functions directly and not use a global.
     // We could technically call ImGui::TableGetSortSpecs() in CompareWithSortSpecs(), but considering that this function is called
     // very often by the sorting algorithm it would be a little wasteful.
-    // hourai: static member s_current_sort_specs moved to inline g_hourai_sort_specs above
+    static inline const ImGuiTableSortSpecs* s_current_sort_specs = NULL;
 
     // Compare function to be used by qsort()
     static int IMGUI_CDECL CompareWithSortSpecs(const void* lhs, const void* rhs)
     {
         const MyItem* a = (const MyItem*)lhs;
         const MyItem* b = (const MyItem*)rhs;
-        for (int n = 0; n < g_hourai_sort_specs->SpecsCount; n++)
+        for (int n = 0; n < s_current_sort_specs->SpecsCount; n++)
         {
             // Here we identify columns using the ColumnUserID value that we ourselves passed to TableSetupColumn()
             // We could also choose to identify columns based on their index (sort_spec->ColumnIndex), which is simpler!
-            const ImGuiTableColumnSortSpecs* sort_spec = &g_hourai_sort_specs->Specs[n];
+            const ImGuiTableColumnSortSpecs* sort_spec = &s_current_sort_specs->Specs[n];
             int delta = 0;
             switch (sort_spec->ColumnUserID)
             {
@@ -3445,7 +3439,6 @@ struct MyItem
         return (a->ID - b->ID);
     }
 };
-}
 
 // Make the UI compact because there are so many fields
 static void PushStyleCompact()
@@ -4885,10 +4878,10 @@ static void ShowDemoWindowTables()
             if (ImGuiTableSortSpecs* sorts_specs = ImGui::TableGetSortSpecs())
                 if (sorts_specs->SpecsDirty)
                 {
-                    g_hourai_sort_specs = sorts_specs; // Store in variable accessible by the sort function.
+                    MyItem::s_current_sort_specs = sorts_specs; // Store in variable accessible by the sort function.
                     if (items.Size > 1)
                         qsort(&items[0], (size_t)items.Size, sizeof(items[0]), MyItem::CompareWithSortSpecs);
-                    g_hourai_sort_specs = NULL;
+                    MyItem::s_current_sort_specs = NULL;
                     sorts_specs->SpecsDirty = false;
                 }
 
@@ -5101,9 +5094,9 @@ static void ShowDemoWindowTables()
                 items_need_sort = true;
             if (sorts_specs && items_need_sort && items.Size > 1)
             {
-                g_hourai_sort_specs = sorts_specs; // Store in variable accessible by the sort function.
+                MyItem::s_current_sort_specs = sorts_specs; // Store in variable accessible by the sort function.
                 qsort(&items[0], (size_t)items.Size, sizeof(items[0]), MyItem::CompareWithSortSpecs);
-                g_hourai_sort_specs = NULL;
+                MyItem::s_current_sort_specs = NULL;
                 sorts_specs->SpecsDirty = false;
             }
             items_need_sort = false;
