@@ -14,8 +14,6 @@
 #include "timers.h"
 #include <unordered_map>
 #include "wrapper.h"
-extern template class std::vector<Wrapper*>;
-#include "config.h"
 #include <random>
 #include <d3d9.h>
 #include "imgui/backends/imgui_impl_win32.h"

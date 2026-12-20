@@ -72,10 +72,9 @@ build_detours.bat "C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0"
 
 ## Exact-Match Notes
 
-All 764 functions compile as standard C/C++ with **zero assembly**, **zero `/d2:` compiler/linker flags**, **zero `__declspec(noinline)`**, **zero `__forceinline`**, **zero `alignas`**, **zero linker pragmas** and **zero `__declspec(selectany)`**. Three items are kept only to preserve the exact SHA256 under MSVC `14.39.33522`; each has a compiler-level explanation of why no natural form exists:
+All 764 functions compile as standard C/C++ with **zero assembly**, **zero `/d2:` compiler/linker flags**, **zero `__declspec(noinline)`**, **zero `__forceinline`**, **zero `alignas`**, **zero linker pragmas** and **zero `__declspec(selectany)`**. Two items are kept only to preserve the exact SHA256 under MSVC `14.39.33522`; each has a compiler-level explanation of why no natural form exists:
 
 1. `Wrapper` constructor default parameter `lookup = &LookupObject` + `__declspec(nothrow)` on `Wrapper::SetRef` (`src/wrapper.h`). The original needs an indirect call that LTCG devirtualizes only after interprocedural analysis (so this one call may write `*w`), and only `__declspec(nothrow)` removes its cleanup states (`noexcept`, `throw()`, `noexcept` pointer types and `extern "C"` were all tested).
 2. Two C++17 `inline` variable edits in vendored Dear ImGui (`GImAllocatorUserData` in `third_party/imgui/imgui.cpp`, `g_hourai_sort_specs` in `third_party/imgui/imgui_demo.cpp`; `imgui.h` is unmodified upstream). The compiler keeps a `static` whose reads were folded away; only a COMDAT plus `/OPT:REF` drops the two unread `.bss` slots, and `/Gw` would also drop `.rdata` pointers the original keeps.
-3. `extern template class std::vector<Wrapper*>;` (`src/hourai.cpp`). It instantiates `vector<Wrapper*>` before `config.h`, which fixes the `.text` order of two `vector<Wrapper*>` members (library members are emitted in reverse order of class instantiation).
 
 Constructs that look unusual but were shown to be the original author's structure (the compiler's inline-candidate lists or library selection prove them) include the single-call helpers in `Config::Load` and `SaveSafeguardVal`, the compile-time-disabled `ReverseCid` path (`kEnableCidReverser`), and the friends list as `std::vector<unsigned long long>`.

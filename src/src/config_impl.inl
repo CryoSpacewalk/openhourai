@@ -1,4 +1,5 @@
 #include <filesystem>
+#include "config.h"
 
 static std::string BackupConfigPath(const std::string& dir);
 

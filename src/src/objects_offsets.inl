@@ -91,6 +91,17 @@ static bool IsLightingPlaneName(Wrapper* e) {
            ((n = ObjectName(e)) && strcmp(n, "Lighting") == 0);
 }
 
+static std::vector<Wrapper*> BuildPlanes() {
+    std::vector<Wrapper*> planes;
+    short cnt = (short)AsWorld(g_mapWorld)->planeCount;
+    for (int i = 0; i < cnt; i++) {
+        ByondDisplayRec* rec = &AsWorld(g_mapWorld)->records[i];
+        Wrapper* w = new Wrapper(rec);
+        planes.push_back(w);
+    }
+    return planes;
+}
+
 // All 11 patterns must match for the running BYOND build to be supported.
 static bool FindOffsets() {
     int n = 0;

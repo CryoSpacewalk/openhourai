@@ -124,17 +124,6 @@ unsigned long long PickAimbotTarget(unsigned long long last) {
     return 0;
 }
 
-static std::vector<Wrapper*> BuildPlanes() {
-    std::vector<Wrapper*> planes;
-    short cnt = (short)AsWorld(g_mapWorld)->planeCount;
-    for (int i = 0; i < cnt; i++) {
-        ByondDisplayRec* rec = &AsWorld(g_mapWorld)->records[i];
-        Wrapper* w = new Wrapper(rec);
-        planes.push_back(w);
-    }
-    return planes;
-}
-
 void BuildFrameObjects() {
     short nPlanes = (short)AsWorld(g_mapWorld)->planeCount;
     g_curMobs.clear(); g_curObjVec.clear();
