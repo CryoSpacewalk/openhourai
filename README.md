@@ -1,13 +1,17 @@
 # openhourai
 
-Byte-for-byte matching C++ decompilation of `hourai.dll` (**Hourai ver. 4.15.1667**, 32-bit x86, 386,560 bytes), reconstructed from clean native C++ source with **zero copied bytes** from the original binary and **zero code-generation scripts**.
+C++ source of `hourai.dll` (**Hourai ver. 4.15.1667**, 32-bit x86), reconstructed from the original release as clean native C++ with **zero copied bytes** from the original binary and **zero code-generation scripts**.
 
-When compiled with the matching MSVC toolset, `build.bat` reproduces the original DLL byte-for-byte across all 7 PE sections (`.text`, `.rdata`, `.data`, `.detourc`, `.detourd`, `.rsrc`, `.reloc`):
+## Branches
 
-```text
-SHA256 = 5D86590766FAAEBAA0EF472C43887E4D6092D235D55E323DD54E293AFC911ED6
-Size   = 386,560 bytes
-```
+- **`master`** (this branch) — where development continues: bug fixes, new features and restructuring. Its output is
+  **not** byte-identical to the original release, and it will keep diverging.
+- **[`bitperfect`](https://github.com/CryoSpacewalk/openhourai/tree/bitperfect)** — the preserved snapshot that compiles to a bit-identical copy of the
+  original `hourai.dll` with the toolchain listed there (SHA256
+  `5D86590766FAAEBAA0EF472C43887E4D6092D235D55E323DD54E293AFC911ED6`, 386,560 bytes). Use it as the reference
+  whenever you need to know what the original did.
+
+`master` no longer pins the PE link timestamp to the original's value, so every build carries its own link time.
 
 ## Supported BYOND Version
 
@@ -21,12 +25,8 @@ Size   = 386,560 bytes
 
 ## Build Requirements
 
-- **For an exact byte-for-byte SHA256 match:**
-  - Visual Studio 2022 `17.9.3` / MSVC toolset `14.39.33522` (`-vcvars_ver=14.39`)
-  - Windows SDK `10.0.22621.0`
-  - Python 3 (only for `tools/set_timestamp.py`, which sets the 8-byte PE link timestamp `0x6ACDBC39`)
-- **For custom / non-matching development builds:**
-  - Any recent Visual Studio 2022 x86 C++ toolset (`set NOMATCH=1` skips PE timestamp stamping)
+- Visual Studio 2022 with the x86 C++ toolset. `build.bat` prefers MSVC `14.39` (`-vcvars_ver=14.39`) with Windows SDK
+  `10.0.22621.0`, the toolchain of the original build, and falls back to the default toolset otherwise.
 
 ## Building
 
@@ -35,19 +35,6 @@ build.bat
 ```
 
 `build.bat` automatically locates Visual Studio via `vswhere.exe` (or set `VSDEVCMD` to your `VsDevCmd.bat` path). Output is written to `out\hourai.dll`.
-
-Verify the exact SHA256:
-
-```bat
-certutil -hashfile out\hourai.dll SHA256
-```
-
-For a normal development build without PE timestamp stamping:
-
-```bat
-set NOMATCH=1
-build.bat
-```
 
 ### Rebuilding `detours.lib` (Optional)
 
@@ -70,9 +57,11 @@ build_detours.bat "C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0"
   - **MinHook** `1.3.3` (BSD-2-Clause)
   - **Microsoft Detours** `24357c6` (MIT)
   - **Cozette** font `v.1.29.0` (MIT; only its licence is stored here, the font itself is embedded in `src/cozette_font.inc`)
-- `tools/set_timestamp.py` — pins `IMAGE_FILE_HEADER.TimeDateStamp` and the POGO `IMAGE_DEBUG_DIRECTORY.TimeDateStamp` to `0x6ACDBC39` (`2026-10-13 05:06:01 UTC`)
 
-## Exact-Match Notes
+## Notes from the Exact Match
+
+These notes describe the source as it stood when it matched the original byte for byte (kept on `bitperfect`). On
+`master` the constructs below are no longer load-bearing and may be simplified freely.
 
 All 764 functions compile as standard C/C++ with **zero assembly**, **zero `/d2:` compiler/linker flags**, **zero `__declspec(noinline)`**, **zero `__forceinline`**, **zero `alignas`**, **zero linker pragmas** and **zero `__declspec(selectany)`**. The author code needs no compiler-steering construct. One vendor edit reproduces the original's own ImGui copy:
 

@@ -2,7 +2,6 @@
 rem Builds out\hourai.dll (32-bit x86).
 rem Optional env vars:
 rem   VSDEVCMD   path to VsDevCmd.bat (auto-detected via vswhere if unset)
-rem   NOMATCH=1  omit PE timestamp stamping (for custom/dev builds)
 setlocal
 cd /d "%~dp0"
 if not defined VSDEVCMD (
@@ -37,7 +36,7 @@ if not defined VCToolsInstallDir (
   )
   call "%VSDEVCMD%" -arch=x86 -host_arch=x64 -vcvars_ver=14.39 -winsdk=10.0.22621.0 -no_logo >nul 2>&1
   if errorlevel 1 (
-    echo Note: exact 14.39 / 10.0.22621.0 vcvars not found, falling back to default x86 toolchain ^(SHA256 will differ^).
+    echo Note: exact 14.39 / 10.0.22621.0 vcvars not found, falling back to the default x86 toolchain.
     call "%VSDEVCMD%" -arch=x86 -host_arch=x64 -no_logo >nul 2>&1
   )
 )
@@ -75,10 +74,5 @@ link /nologo /MANIFEST:EMBED /MANIFESTUAC:NO /DLL /LTCG /BASE:0x10000000 /MAP:ou
   out\kiero.obj out\buffer.obj out\hde32.obj out\hook.obj out\trampoline.obj out\scan.obj ^
   out\hourai.res %VSLIBS% d3d9.lib %TP%\detours\lib.X86\detours.lib > out\link.log 2>&1
 if errorlevel 1 (echo link failed, see out\link.log & exit /b 1)
-
-if not defined NOMATCH (
-  python -I tools\set_timestamp.py out\hourai.dll
-  if errorlevel 1 (echo timestamp stamping failed & exit /b 1)
-)
 
 echo Built out\hourai.dll
