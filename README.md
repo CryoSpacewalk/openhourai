@@ -61,13 +61,15 @@ build_detours.bat "C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0"
 
 - `src/` — native C++ author source:
   - `hourai.cpp` — main translation unit directly `#include`ing 11 modular `src/*.inl` files in original definition order
-  - `byond_types.h` — compile-time `static_assert`-verified BYOND/DreamSeeker runtime structs (`ByondDisplayRec`, `ByondWorld`, `ByondTypeRec`, `ByondGameObj`, `ByondClientView`, `ByondClickParams`)
-  - `globals.h`, `wrapper.h`, `config.h`, `console.h`, `hotkeyrec.h`, `timers.h`, `scan.cpp`, `framework.h`, `pch.h`, `pch.cpp`, `hourai.rc`
+  - `byond_types.h` — compile-time `static_assert`-verified BYOND/DreamSeeker runtime structs (`ByondDisplayRec`, `ByondWorld`, `ByondObjRec`, `ByondTypeRec`, `ByondGameObj`, `ByondClientView`, `ByondClickParams`)
+  - `globals.h`, `wrapper.h`, `config.h`, `console.h`, `hotkeyrec.h`, `timers.h`, `scan.cpp`, `framework.h`, `pch.h`, `pch.cpp`, `hourai.rc`, `style_table.inc`
+  - `cozette_font.inc` — the UI font: upstream CozetteVector (Cozette v.1.29.0) subset with fontTools `pyftsubset` to Dear ImGui's Cyrillic glyph ranges and embedded with ImGui's `binary_to_compressed_c -base85`; the exact commands and the upstream file's SHA256 are in its header
 - `third_party/` — vendored libraries with upstream licenses:
   - **Dear ImGui** `1.84 WIP` (`f99fe72c4`, MIT)
   - **Kiero** `1.2.6` (MIT)
   - **MinHook** `1.3.3` (BSD-2-Clause)
   - **Microsoft Detours** `24357c6` (MIT)
+  - **Cozette** font `v.1.29.0` (MIT; only its licence is stored here, the font itself is embedded in `src/cozette_font.inc`)
 - `tools/set_timestamp.py` — pins `IMAGE_FILE_HEADER.TimeDateStamp` and the POGO `IMAGE_DEBUG_DIRECTORY.TimeDateStamp` to `0x6ACDBC39` (`2026-10-13 05:06:01 UTC`)
 
 ## Exact-Match Notes
