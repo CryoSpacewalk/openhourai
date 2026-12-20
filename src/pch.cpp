@@ -1,4 +1,5 @@
-// Standard Visual Studio DLL template pch.cpp (compiled with Precompiled Headers set to
-// "Not Using Precompiled Headers", matching how ImGui/Kiero/MinHook are built in the project).
-// Supplies the 14th /GL C++ object in the Rich header without emitting code, data, or imports.
+// pch.cpp: source file corresponding to the pre-compiled header
+
 #include "pch.h"
+
+// When you are using pre-compiled headers, this source file is necessary for compilation to succeed.

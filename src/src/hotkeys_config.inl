@@ -74,16 +74,19 @@ static unsigned CidOf(const char* p, int n) {
     return crc;
 }
 
+// CID reverser (compile-time opt-in, see Help): searches the 32-digit hex hashes for one whose CID equals the
+// configured target-cid and returns its counter in *found. It takes a while, so holding F12 during launch skips it.
 static constexpr bool kEnableCidReverser = false;
 
-static void PollDisabledFeatures(bool* uiVisible, signed char* sightState,
-                                 unsigned int* cidTable, unsigned long* targetCid, unsigned long* savedCid) {
-    if (GetKeyState(VK_F12) & 0x8000) {
-        *uiVisible = !*uiVisible;
-        *sightState = -1;
-        cidTable[0] = g_cidTable16[0];
-        if (*targetCid != 0) *savedCid = *targetCid;
+static bool ReverseCid(const unsigned int* table, unsigned long target, unsigned long* found) {
+    if (GetKeyState(VK_F12) & 0x8000) return false;
+    for (unsigned n = 0; n != ~0u; ++n) {
+        unsigned crc = 0xFFFFFFFFu;
+        for (int i = 0; i < 32; ++i)
+            crc = (crc << 8) ^ table[(crc >> 24) ^ (unsigned char)(i < 8 ? "0123456789abcdef"[(n >> (4 * i)) & 0xF] : '0')];
+        if (crc == target) { *found = n; return true; }
     }
+    return false;
 }
 
 void LoadConfig() {
@@ -107,16 +110,15 @@ void LoadConfig() {
     if (strcmp(g_activeHashStr, "0") == 0 || strcmp(g_activeHashStr, "1") == 0)
         sprintf_s(g_activeHashStr, g_config.hashBuf);
 
-    g_config.GetULong("target-cid");
+    unsigned long targetCid = g_config.GetULong("target-cid");
+    if (kEnableCidReverser) {
+        g_spoofTargetCidCfg = targetCid;
+        ReverseCid(g_cidTableWide, g_spoofTargetCidCfg, &g_savedCid);
+    }
     strcpy_s(g_cachedHashHex, 0x21, g_config.Get("cached-hash", std::string()).c_str());
 
     CreateDefaultHotkeys(g_config.path.c_str());
 
-    // Compile-time-disabled CID reverser and debug overlay toggle (eliminated by LTCG; 0 emitted bytes).
-    // Preserves whole-program metadata present in the original binary: the dropped USER32 import (Rich 281),
-    // writable .data placement of g_cidTableWide, and the two reserved .bss slots (savedCidTarget, g_savedCid).
-    if (kEnableCidReverser)
-        PollDisabledFeatures(&g_uiVisible, &g_sightState, g_cidTableWide, &savedCidTarget, &g_savedCid);
     if (strcmp(g_activeHashStr, "") != 0)
         Log("%s Current hash: %s ; corresponds to CID: %u", g_activeHashStr, CidOf(g_activeHashStr, 32));
     Log("%s Config Initialized");

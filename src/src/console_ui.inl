@@ -1,4 +1,4 @@
-// Returns "[HH:MM:SS.mmm]" (dangling SSO c_str() matches original binary).
+// Returns the current local time as "[HH:MM:SS.mmm]".
 const char* Timestamp() {
     auto now = std::chrono::system_clock::now();
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;

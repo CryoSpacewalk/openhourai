@@ -17,7 +17,6 @@ static inline DWORD ReadSpoofSectionSize(const std::string& p, const char* secNa
     return GetPrivateProfileSectionA(sp.c_str(), tmp, 8, p.c_str());
 }
 static inline bool MainExists(const char* b) { return FileExists(b); }
-// Kept as distinct single-call helpers so MSVC's inliner preserves exact Config::Load codegen (N=44).
 static inline void WriteAndVerifyMain(Config& cfg, const char* beforeMsg, const char* afterMsg, const char* buf) {
     g_console.AddLog(beforeMsg, Timestamp());
     cfg.WriteDefaults();
@@ -104,19 +103,22 @@ void Config::Set(const std::string& k, const std::string& v) {
     WritePrivateProfileStringA(section.c_str(), k.c_str(), v.c_str(), path.c_str());
 }
 
+// Each default: key -> value.
+#define DEFAULT_KEY(key, value) { std::string v(value); std::string k(key); defs[k] = v; }
+
 void Config::InitDefaults() {
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<unsigned> dist;
     sprintf_s(hashBuf, "%08x%08x%08x%08x", dist(rng), dist(rng), dist(rng), dist(rng));
-    { std::string v("1"); std::string k("cfg-ver"); defs[k] = v; }
-    { std::string v("1"); std::string k("spoofer-enabled"); defs[k] = v; }
-    { std::string v("1"); std::string k("cheat-enabled"); defs[k] = v; }
-    { std::string v(hashBuf); std::string k("md5-hash"); defs[k] = v; }
-    { std::string v("0"); std::string k("target-cid"); defs[k] = v; }
-    { std::string v(""); std::string k("cached-hash"); defs[k] = v; }
-    { std::string v("0"); std::string k("safeguard"); defs[k] = v; }
-    { std::string v("1.0"); std::string k("font-size"); defs[k] = v; }
-    { std::string v("1"); std::string k("autoinject-ui"); defs[k] = v; }
+    DEFAULT_KEY("cfg-ver", "1");
+    DEFAULT_KEY("spoofer-enabled", "1");
+    DEFAULT_KEY("cheat-enabled", "1");
+    DEFAULT_KEY("md5-hash", hashBuf);
+    DEFAULT_KEY("target-cid", "0");
+    DEFAULT_KEY("cached-hash", "");
+    DEFAULT_KEY("safeguard", "0");
+    DEFAULT_KEY("font-size", "1.0");
+    DEFAULT_KEY("autoinject-ui", "1");
 }
 
 void Config::WriteDefaults() const {
@@ -192,17 +194,17 @@ static std::string BackupConfigPath(const std::string& dir) {
     return p;
 }
 
-// Initialized with "" here so basic_string(const char*) is instantiated before struct Hotkey.
+// Name of the key being captured by the hotkey editor.
 std::string g_captureKeyName = "";
 
 #include "hotkeyrec.h"
 
-// Global containers (in initializer order, before g_config).
-std::unordered_map<std::string, Hotkey*> gHotkeyMap;
-std::vector<Hotkey*> g_bHotkeyList;
+// Hotkey registry.
+std::unordered_map<std::string, Hotkey*> g_hotkeyLookup;
+std::vector<Hotkey*> g_allHotkeys;
 std::vector<Wrapper*> g_curMobs;
-std::vector<Wrapper*> gAllObjs;
-std::vector<Wrapper*> g_objsFlag;
-std::vector<Wrapper*> gPlanes;
+std::vector<Wrapper*> g_wrappers;
+std::vector<Wrapper*> g_curObjVec;
+std::vector<Wrapper*> g_framePlanes;
 
 

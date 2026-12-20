@@ -1,6 +1,10 @@
 // Typed views of internal BYOND / DreamSeeker runtime structures (32-bit x86).
-// Every field offset and struct size is verified against the original hourai.dll binary.
+// Field offsets and struct sizes follow the client's in-memory layout (BYOND build 1667+).
 #pragma once
+
+// BYOND client id (DSStat/DungClient "Cid"): 8 bytes, kind in the low byte, id in the high dword.
+struct Cid { char kind; int id; };
+static_assert(sizeof(Cid) == 8, "Cid is 8 bytes");
 #include <cstddef>
 
 struct ColorFx;
@@ -9,8 +13,13 @@ struct ColorMatrix;
 // BYOND display record (0xd8 bytes per entry in ByondWorld::records)
 struct ByondDisplayRec {
     unsigned char _pad00[0x0c];
-    int           kind;          // +0x0c (ObjRef.kind: 1 = mob, 2 = obj)
-    int           id;            // +0x10 (ObjRef.id)
+    union {
+        struct {
+            int           kind;          // +0x0c (Cid.kind: 1 = mob, 2 = obj)
+            int           id;            // +0x10 (Cid.id)
+        };
+        Cid           ref;           // +0x0c the same 8 bytes as a by-value Cid
+    };
     float         hp;            // +0x14
     unsigned char _pad18[0x0c];
     short         planeKind;     // +0x24 (2 = light mask, 4 = LIGHTING overlay)
@@ -88,9 +97,17 @@ static_assert(offsetof(ByondClientView, viewportX) == 0x200, "ByondClientView::v
 static_assert(offsetof(ByondClientView, viewportY) == 0x204, "ByondClientView::viewportY");
 
 // BYOND mouse/click callback parameters (ClickEvent*)
+// A Cid as two ints, as BYOND passes it in click records; also the selected target and friends-list entries.
+struct ClickRef {
+    union {
+        struct { int kind, id; };
+        Cid ref;   // the same 8 bytes by value
+    };
+    unsigned long long CidU64() const { return *reinterpret_cast<const unsigned long long*>(this); }
+};
+
 struct ByondClickParams {
-    int           kind;             // +0x00
-    int           id;               // +0x04
+    ClickRef      cid;              // +0x00
     unsigned char _pad08[0x0c];
     unsigned char mods;             // +0x14
     unsigned char _pad15[0x0b];

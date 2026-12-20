@@ -3,7 +3,7 @@ typedef HRESULT(__stdcall* Present_t)(IDirect3DDevice9*, const RECT*, const RECT
 static Reset_t   oReset;
 static Present_t oPresent;
 static bool      g_mouse45Held;
-static WNDPROC   g_bOrigWndProc;
+static WNDPROC   g_oWndProc;
 static bool      g_uiVisible = true;
 
 LRESULT CALLBACK SubclassProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
@@ -16,7 +16,7 @@ LRESULT CALLBACK SubclassProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         io.KeyCtrl = io.KeyShift = io.KeyAlt = io.KeySuper = false;
         break;
     }
-    return CallWindowProcA(g_bOrigWndProc, h, msg, wp, lp);
+    return CallWindowProcA(g_oWndProc, h, msg, wp, lp);
 }
 
 HRESULT __stdcall hkReset(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS* pp) {
@@ -33,8 +33,8 @@ Hotkey* FindBinding(WPARAM msg, const KBDLLHOOKSTRUCT* k) {
         if (k->vkCode) {
             char key[256];
             sprintf(key, "%d%d%d%d", k->vkCode, io.KeyShift, io.KeyCtrl, io.KeyAlt);
-            if (gHotkeyMap.count(std::string(key)))
-                return gHotkeyMap[std::string(key)];
+            if (g_hotkeyLookup.count(std::string(key)))
+                return g_hotkeyLookup[std::string(key)];
         }
     }
     return nullptr;
@@ -66,8 +66,8 @@ LRESULT CALLBACK KeyboardHook(int code, WPARAM wp, LPARAM lp) {
         if (g_recordingKey) {
             DWORD vk = k->vkCode;
             if (vk) {
-                if (gHotkeyMap.count(std::string(g_captureKeyName)))
-                    gHotkeyMap[std::string(g_captureKeyName)]->vk_code = vk;
+                if (g_hotkeyLookup.count(std::string(g_captureKeyName)))
+                    g_hotkeyLookup[std::string(g_captureKeyName)]->vk_code = vk;
                 g_recordingKey = false;
                 g_captureKeyName = "";
                 return 1;
@@ -165,7 +165,7 @@ HRESULT __stdcall hkPresent(IDirect3DDevice9* dev, const RECT* a, const RECT* b,
     if (g_first) {
         g_first = false;
         D3DDEVICE_CREATION_PARAMETERS cp; dev->GetCreationParameters(&cp);
-        g_bOrigWndProc = (WNDPROC)SetWindowLongW(cp.hFocusWindow, GWL_WNDPROC, (LONG)SubclassProc);
+        g_oWndProc = (WNDPROC)SetWindowLongW(cp.hFocusWindow, GWL_WNDPROC, (LONG)SubclassProc);
         g_clientWindowMain = cp.hFocusWindow;
         CreateThread(nullptr, 0, InputHookThread, nullptr, 0, nullptr);
         ImGui::CreateContext();
@@ -187,8 +187,8 @@ HRESULT __stdcall hkPresent(IDirect3DDevice9* dev, const RECT* a, const RECT* b,
     {
 #include "style_table.inc"
     }
+    ImGui::GetStyle().WindowRounding = 0.0f;
     if (g_uiVisible) {
-        ImGui::GetStyle().WindowRounding = 0.0f;
         dev->BeginScene();
         ImGui_ImplDX9_NewFrame();
         ImGui_ImplWin32_NewFrame();
@@ -203,13 +203,11 @@ HRESULT __stdcall hkPresent(IDirect3DDevice9* dev, const RECT* a, const RECT* b,
         ImGui::Render();
         ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
         dev->EndScene();
-    } else {
-        ImGui::GetStyle().WindowRounding = 0.0f;
     }
     return oPresent(dev, a, b, w, r);
 }
 
-// cdecl to match original binary; duplicate MessageBoxA is also original.
+// UI bootstrap: waits for the game window, then hooks D3D9 Reset/Present through kiero.
 DWORD UiThread(LPVOID) {
     Log("%s Created UI thread");
     if (g_uiAutoStart) Sleep(8000);
@@ -231,7 +229,6 @@ Config g_config;
 RollingAvg g_tickTimerClock;
 RollingAvg g_buildTimer;
 long long g_freeCountTotal;
-// Unread global vector (matches original binary static init/dtor).
 std::vector<std::string> g_strings = {
     "PUNCH NAZIS !", "Trans rights are human rights !", "All Cops Are Bastards", "FREE PALESTINE!",
     "Black Lives Matter!", "FIGHT FASCISM!", "Trump is a felon", "Protect trans kids", "Goodnight Alt-Right",

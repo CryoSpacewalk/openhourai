@@ -1,4 +1,4 @@
-// Byte-pattern signature scanner (linked in its own TU after MinHook).
+// Byte-pattern signature scanner.
 #include <windows.h>
 #include <psapi.h>
 #include <cstdint>
@@ -10,7 +10,6 @@ static int HexVal(char c) {
 }
 
 // Scans a module image for a space-separated hex/wildcard pattern ("AB ?? CD").
-// Note: loop checks p[2] != 0 (preserving the original binary's trailing-token behavior).
 static uintptr_t ScanImage(BYTE* start, DWORD size, const char* pattern, short offset) {
     for (DWORD i = 0; i < size; i++, start++) {
         const char* p = pattern;

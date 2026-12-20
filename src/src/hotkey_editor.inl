@@ -1,4 +1,4 @@
-// Loads one hotkey from the INI, saving defaults if missing (FILE* intentionally unclosed, matching original).
+// Loads one hotkey from the INI, saving defaults if missing.
 void Hotkey::Load(const char* ini) {
     FILE* f = fopen(ini, "r");
     if (!f) Save(ini);
@@ -17,8 +17,8 @@ void Hotkey::Load(const char* ini) {
     GetPrivateProfileStringA(section.c_str(), "alt", "0", buf, sizeof buf, ini);
     alt = std::stoi(buf);
     key = std::to_string(vk_code) + std::to_string(shift) + std::to_string(ctrl) + std::to_string(alt);
-    gHotkeyMap[key] = this;
-    g_bHotkeyList.push_back(this);
+    g_hotkeyLookup[key] = this;
+    g_allHotkeys.push_back(this);
 }
 
 const char* __fastcall KeyName(UINT vk) {
@@ -75,8 +75,8 @@ void Hotkey::DrawEditor(const char* ini) {
     std::string nk = std::to_string(vk_code) + std::to_string(shift) + std::to_string(ctrl) + std::to_string(alt);
     if (!g_recordingKey) {
         if (nk != key) {
-            gHotkeyMap.erase(key);
-            gHotkeyMap[nk] = this;
+            g_hotkeyLookup.erase(key);
+            g_hotkeyLookup[nk] = this;
             key = nk;
             Save(ini);
         }
@@ -110,6 +110,6 @@ struct ColorFx {
 static_assert(sizeof(ColorFx) == 0x48, "ColorFx size");
 ColorFx* g_colAimbot = new ColorFx(0x1f, 2.0f, 0xff0000ff);
 ColorFx* g_highlightFriend = new ColorFx(0x1f, 2.0f, 0xff00ff00);
-ColorFx* gSelectedFxTint = new ColorFx(0x1f, 2.0f, 0xffff00ff);
+ColorFx* g_selectHighlightTint = new ColorFx(0x1f, 2.0f, 0xffff00ff);
 
 

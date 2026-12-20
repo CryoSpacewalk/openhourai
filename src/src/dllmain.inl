@@ -2,7 +2,7 @@ extern "C" __declspec(dllexport) void __stdcall ExportFunc() {}
 
 static DWORD WINAPI InitThread(LPVOID) {
     Log("%s Initializing");
-    int build = ((long (__thiscall*)(void*))oReadBuildFn)(nullptr);
+    int build = oReadBuildFn(nullptr);
     bool found = FindOffsets();
     bool ok = found;
     if (build < 1667) ok = false;
@@ -12,17 +12,17 @@ static DWORD WINAPI InitThread(LPVOID) {
     DetourTransactionBegin();
     DetourUpdateThread(GetCurrentThread());
     DetourAttach((PVOID*)&oIsByondMemberCmd, (PVOID)hkIsByondMember);
-    DetourAttach((PVOID*)&oGetIdStringCmd, (PVOID)hk_getIdString);
+    DetourAttach((PVOID*)&oMd5HexFunc, (PVOID)hkMd5);
     if (ok) {
-        DetourAttach((PVOID*)&g_stubTargetFunc, (PVOID)hk_stub);
+        DetourAttach((PVOID*)&oBlocked, (PVOID)hkNoOp);
         if (g_cheatEnabled) {
-            DetourAttach((PVOID*)&origMouseMoveCmd, (PVOID)hkGenMouseMove);
-            DetourAttach((PVOID*)&oEnterTileTarget, (PVOID)hkGenMouseOver);
-            DetourAttach((PVOID*)&oGenMouseDownFn, (PVOID)hkGenMouseDown);
+            DetourAttach((PVOID*)&oMouseMovedCommand, (PVOID)hkGenMouseMove);
+            DetourAttach((PVOID*)&oOnHoverFunc, (PVOID)hkGenMouseOver);
+            DetourAttach((PVOID*)&oGenMouseDownCommand, (PVOID)hkGenMouseDown);
             DetourAttach((PVOID*)&oGenMouseUp, (PVOID)hkGenMouseUp);
-            DetourAttach((PVOID*)&oMouseClick, (PVOID)hkGenClick);
-            DetourAttach((PVOID*)&orig_loadMapHook, (PVOID)hk_loadMap);
-            DetourAttach((PVOID*)&orig_wndMsg, (PVOID)hk_wndMsg);
+            DetourAttach((PVOID*)&oGenClickCommand, (PVOID)hkGenClick);
+            DetourAttach((PVOID*)&oLoadMap, (PVOID)hkLoadMap);
+            DetourAttach((PVOID*)&oClientWndMsg, (PVOID)hkWndMsg);
         }
     }
     DetourTransactionCommit();

@@ -16,7 +16,7 @@ struct AppConsole {
     bool                 AutoScroll;
     bool                 ScrollToBottom;
 
-    // Defined out of class in console_ui.inl to keep literal/emission ordering intact.
+    // Defined in console_ui.inl.
     AppConsole();
     ~AppConsole() { ClearLog(); }
 
@@ -27,7 +27,7 @@ struct AppConsole {
 
 extern AppConsole g_console;
 
-// Returns "[HH:MM:SS.mmm]" via oss.str().c_str() (original binary's dangling SSO behavior).
+// Returns the current local time as "[HH:MM:SS.mmm]".
 const char* Timestamp();
 
 #define Log(fmt, ...) g_console.AddLog(fmt, Timestamp(), __VA_ARGS__)

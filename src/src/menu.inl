@@ -1,6 +1,6 @@
 enum class SafeguardStatus { Allowed, Flagged, LowHealth, Blocked };
 
-static SafeguardStatus CheckSafeguard(ObjRef r) {
+static SafeguardStatus CheckSafeguard(Cid r) {
     if (!g_safeguard) return SafeguardStatus::Allowed;
     int* type = LookupObject(r);
     if (!type) return SafeguardStatus::Allowed;
@@ -35,7 +35,7 @@ void DrawMainMenu() {
                 std::string sgKey("safeguard");
                 SaveSafeguardVal(sgKey, g_safeguard ? "1" : "0");
             }
-            ImGui::MenuItem("Sort mobs", "", &gMobSortActive);
+            ImGui::MenuItem("Sort mobs", "", &g_sortMobsByIdFlag);
             ImGui::EndMenu();
         }
         ImGui::EndMenuBar();
@@ -83,8 +83,6 @@ void DrawMainMenu() {
                     "aimbot from targeting unclickable/completely invisible mobs, disabled bydefault, persistent. You can also change "
                     "font-scale of UI(persistent) if the Debug option is ticked.\n");
         ImGui::Text("\n");
-        // These five lines are help text only. In this binary the claimed optional CID
-        // reverser is absent; target-cid/cached-hash are not acted on by LoadConfig.
         ImGui::Text("Spoofer controls are in hourai.ini file in your dreamseeker.exe location. MD5 hash should be 32 hex chars long.\n");
         ImGui::Text("If you set the md5 hash to \"0\", it will keep generating new hash every launch. If you set it to \"1\", it will "
                     "write the new hash into config and keep using that for next launches.\n");
@@ -101,7 +99,7 @@ void DrawMainMenu() {
     if (ImGui::Button("Edit hotkeys")) g_hotkeyEditorUi = true;
 
     ImGui::Text("Selected target:");
-    ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, (int)g_lastSelKind, (int)g_lastSelId));
+    ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_selected.kind, g_selected.id));
     { short ty, tx; memcpy(&ty, g_playerTileY, sizeof ty); int py = ty; memcpy(&tx, g_selfX, sizeof tx); int px = tx; ImGui::Text("Player X:%i Y:%i", px, py); }
 
     if (debug) {
@@ -139,7 +137,7 @@ void DrawMainMenu() {
                     g_friends.erase(std::remove(g_friends.begin(), g_friends.end(), g_friends[i]), g_friends.end()); }
                 ImGui::PopStyleColor();
                 ImGui::SameLine();
-                ImU32 col = (reinterpret_cast<const ClickRef*>(&g_friends[i])->kind == (int)g_lastSelKind && reinterpret_cast<const ClickRef*>(&g_friends[i])->id == (int)g_lastSelId)
+                ImU32 col = (reinterpret_cast<const ClickRef*>(&g_friends[i])->kind == g_selected.kind && reinterpret_cast<const ClickRef*>(&g_friends[i])->id == g_selected.id)
                     ? IM_COL32(200, 50, 200, 255) : IM_COL32(50, 200, 50, 255);
                 ImGui::PushStyleColor(ImGuiCol_Text, col);
                 ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, reinterpret_cast<const ClickRef*>(&g_friends[i])->kind, reinterpret_cast<const ClickRef*>(&g_friends[i])->id));
@@ -149,34 +147,29 @@ void DrawMainMenu() {
         }
 
         for (size_t i = 0; i < g_curMobs.size(); ++i) {
-            if ((*reinterpret_cast<const long long*>(g_curMobs[i]) >> 32) == playerId) continue;
-            int id0 = g_curMobs[i]->id, kind0 = g_curMobs[i]->kind;
-            if (seen.count(std::bit_cast<unsigned long long>(ClickRef{ kind0, id0 }))) continue;
-            seen.insert(std::bit_cast<unsigned long long>(ClickRef{ kind0, id0 }));
+            if ((g_curMobs[i]->CidI64() >> 32) == playerId) continue;
+            if (seen.count(g_curMobs[i]->CidU64())) continue;
+            seen.insert(g_curMobs[i]->CidU64());
             ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(25, 150, 25, 255));
             bool add = ImGui::Button(("[+]##add" + std::to_string(i)).c_str(), ImVec2(0, 0));
-            if (add) g_friends.push_back(std::bit_cast<unsigned long long>(ClickRef{ g_curMobs[i]->kind, g_curMobs[i]->id }));
-            // Note: green button style color is not popped (matches original binary).
+            if (add) g_friends.push_back(g_curMobs[i]->CidU64());
             ImGui::SameLine();
-            ObjRef r = g_curMobs[i]->ref; int kind = g_curMobs[i]->kind, id = r.id;
-            if (kind == (int)g_lastSelKind && id == (int)g_lastSelId) { ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(200, 50, 200, 255)); ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); ImGui::PopStyleColor(); }
+            Cid r = g_curMobs[i]->ref;
+            if (g_curMobs[i]->kind == g_selected.kind && r.id == g_selected.id) { ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(200, 50, 200, 255)); ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); ImGui::PopStyleColor(); }
             else {
                 SafeguardStatus st = CheckSafeguard(r);
-                if (st == SafeguardStatus::Allowed) goto plain;
+                if (st == SafeguardStatus::Allowed) { ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); continue; }
                 if (st == SafeguardStatus::Flagged) { ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(60, 90, 160, 255)); ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); ImGui::PopStyleColor(); continue; }
                 else if (st == SafeguardStatus::LowHealth) { ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(150, 180, 255, 255)); ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); ImGui::PopStyleColor(); }
                 else { ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(100, 50, 100, 255)); ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); ImGui::PopStyleColor(); }
             }
-            continue;
-        plain:
-            ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id));
         }
         ImGui::End();
     }
     if (g_hotkeyEditorUi) {
         ImGui::Begin("Hotkeys", &g_hotkeyEditorUi,
             ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
-        for (Hotkey* const& r : g_bHotkeyList) r->DrawEditor(g_config.path.c_str());
+        for (Hotkey* const& r : g_allHotkeys) r->DrawEditor(g_config.path.c_str());
         ImGui::End();
     }
 }

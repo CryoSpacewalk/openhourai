@@ -1,22 +1,16 @@
 // Safeguard: refuse targets whose type safeguardLevel exceeds the game object's safeguardLimit.
 static bool SafeguardBlocks() {
-    ObjRef r = AsObjRef(&g_lastClick);
+    Cid r = g_lastClick.ref;
     int* t = LookupObject(r);
     return t && (int)AsTypeRec(t)->safeguardLevel > (int)AsGameObj(*g_gameObjectRef)->safeguardLimit;
 }
 
 static void RememberClick(ClickEvent* e) {
     ByondClickParams* c = AsClick(e);
-    g_clickedXCoord = c->x; g_recentClickYCell = c->y; g_lastClick = AsClickRef(c);
+    g_clickedXCoord = c->x; g_recentClickYCell = c->y; g_lastClick = c->cid;
 }
 
-bool IsFriend(int kind, int id) {
-    return std::any_of(g_friends.begin(), g_friends.end(), [=](unsigned long long v) {
-        return CidKind(v) == kind && CidId(v) == id;
-    });
-}
-
-static bool SafeguardAllows(ObjRef r) {
+static bool SafeguardAllows(Cid r) {
     if (g_safeguard) {
         int* t = LookupObject(r);
         if (t) return AsTypeRec(t)->safeguardLevel <= (int)AsGameObj(*g_gameObjectRef)->safeguardLimit;
@@ -37,7 +31,7 @@ static bool SafeguardBlocksTarget(Wrapper* w) {
 bool RedirectClick(int x, int y, bool timed, unsigned char mods, unsigned long long exempt) {
     if (x == -1 || y == -1) return false;
     if ((char)exempt != 1) exempt = 0;
-    if (g_needTarget && !(g_lastSelId | g_lastSelKind)) return false;
+    if (g_needTarget && !(g_selected.id | g_selected.kind)) return false;
     long long player = 0;
     ReadPlayerCid(&player);
     player >>= 32;
@@ -63,7 +57,7 @@ bool RedirectClick(int x, int y, bool timed, unsigned char mods, unsigned long l
     std::sort(cands.begin(), cands.end());
     for (auto c : cands) {
         Wrapper* w = c.second;
-        if (!((g_lastSelId | g_lastSelKind) == 0 || (g_lastSelKind == (unsigned)w->kind && g_lastSelId == (unsigned)w->id))) continue;
+        if (!((g_selected.id | g_selected.kind) == 0 || (g_selected.kind == w->kind && g_selected.id == w->id))) continue;
         if (std::find(g_friends.begin(), g_friends.end(), w->CidU64()) != g_friends.end()) continue;
         if (SafeguardBlocksTarget(w)) continue;
         ClickRec ev;
@@ -79,14 +73,14 @@ bool RedirectClick(int x, int y, bool timed, unsigned char mods, unsigned long l
         ev.screenTileX = (short)(ex - *g_selfX + 8); ev.screenTileY = (short)(ey - *g_playerTileY + 8); ev.screenOffX = r1; ev.screenOffY = r2;
         ev.reserved34 = 0; ev.reserved38 = 0; ev.reserved3c = 0; ev.reserved40 = 0;
         auto* e = reinterpret_cast<ClickEvent*>(&ev);
-        origMouseMoveCmd((int)g_gameObjectRef, 0, e);
-        oEnterTileTarget((int)g_gameObjectRef, 0, e);
+        oMouseMovedCommand((int)g_gameObjectRef, 0, e);
+        oOnHoverFunc((int)g_gameObjectRef, 0, e);
         ev.mods = mods; ev.pad15 = 0; ev.stage = 2; ev.pad17 = 0;
-        oGenMouseDownFn((int)g_gameObjectRef, 0, e);
+        oGenMouseDownCommand((int)g_gameObjectRef, 0, e);
         ev.mx = 0; ev.my = 0; ev.paramType = 0; ev.flags = 0x10001; ev.stage = 1;
         oGenMouseUp((int)g_gameObjectRef, 0, e);
         ev.stage = 3;
-        oMouseClick((int)g_gameObjectRef, 0, e);
+        oGenClickCommand((int)g_gameObjectRef, 0, e);
         g_nextClickBase = (unsigned long long)now;
         return true;
     }
@@ -95,12 +89,12 @@ bool RedirectClick(int x, int y, bool timed, unsigned char mods, unsigned long l
 
 // Read-only variant of RedirectClick starting from the last clicked cell.
 unsigned long long PickAimbotTarget(unsigned long long last) {
-    last = AsCidU64(&g_lastClick);
+    last = g_lastClick.CidU64();
     short y = g_recentClickYCell;
     short x = g_clickedXCoord;
     if ((short)x == -1 || (short)y == -1) return 0;
     if ((char)last != 1) last = 0;
-    if (g_needTarget && !(g_lastSelId | g_lastSelKind)) return 0;
+    if (g_needTarget && !(g_selected.id | g_selected.kind)) return 0;
     long long player = 0;
     ReadPlayerCid(&player);
     player >>= 32;
@@ -122,7 +116,7 @@ unsigned long long PickAimbotTarget(unsigned long long last) {
     std::sort(cands.begin(), cands.end());
     for (auto c : cands) {
         Wrapper* w = c.second;
-        if (!((g_lastSelId | g_lastSelKind) == 0 || (g_lastSelKind == (unsigned)w->kind && g_lastSelId == (unsigned)w->id))) continue;
+        if (!((g_selected.id | g_selected.kind) == 0 || (g_selected.kind == w->kind && g_selected.id == w->id))) continue;
         if (std::find(g_friends.begin(), g_friends.end(), w->CidU64()) != g_friends.end()) continue;
         if (SafeguardBlocksTarget(w)) continue;
         return w->CidU64();
@@ -142,29 +136,29 @@ static std::vector<Wrapper*> BuildPlanes() {
 }
 
 void BuildFrameObjects() {
-    unsigned nPlanesU = AsWorld(g_mapWorld)->planeCount;
-    g_curMobs.clear(); g_objsFlag.clear();
-    for (Wrapper* w : gPlanes) if (w) { --g_trackedWrappersLive; delete w; }
-    gPlanes.clear();
+    short nPlanes = (short)AsWorld(g_mapWorld)->planeCount;
+    g_curMobs.clear(); g_curObjVec.clear();
+    for (Wrapper* w : g_framePlanes) if (w) { --g_trackedWrappersLive; delete w; }
+    g_framePlanes.clear();
     for (auto& col : g_spatialGrid) for (auto& cell : col.second) cell.second.clear();
     g_spatialGrid.clear();
-    for (Wrapper* w : gAllObjs) if (w) { --g_trackedWrappersLive; delete w; }
-    gAllObjs.clear();
+    for (Wrapper* w : g_wrappers) if (w) { --g_trackedWrappersLive; delete w; }
+    g_wrappers.clear();
 
-    gPlanes = BuildPlanes();
+    g_framePlanes = BuildPlanes();
 
     std::unordered_set<unsigned long long> seen;
-    for (int p = 0, np = (short)nPlanesU; p < np; p++) {
+    for (int p = 0; p < nPlanes; p++) {
         ByondDisplayRec* plane = &AsWorld(g_mapWorld)->records[p];
         short first = plane->firstObj;
         short last  = plane->lastObj;
         for (int i = first; i < last; i++) {
             Wrapper* w = new Wrapper(&AsWorld(g_mapWorld)->records[i]);
             if (((char)w->kind == 1 || (char)w->kind == 2) && !w->typeRec) { --g_trackedWrappersLive; delete w; continue; }
-            gAllObjs.push_back(w);
+            g_wrappers.push_back(w);
             if ((char)w->kind < 3) {
                 if ((char)w->kind == 1) g_curMobs.push_back(w);
-                else if ((char)w->kind == 2) g_objsFlag.push_back(w);
+                else if ((char)w->kind == 2) g_curObjVec.push_back(w);
                 unsigned long long key = w->CidU64();
                 if (seen.insert(key).second) {
                     if (w->GetX() == -1 || w->GetY() == -1) continue;
@@ -173,7 +167,7 @@ void BuildFrameObjects() {
             }
         }
     }
-    if (gMobSortActive)
+    if (g_sortMobsByIdFlag)
         std::sort(g_curMobs.begin(), g_curMobs.end(), [](Wrapper* a, Wrapper* b) {
             return a->CidI64() < b->CidI64();
         });
@@ -186,20 +180,20 @@ void FramePass() {
     auto tBuilt = std::chrono::steady_clock::now();
     g_buildTimer.Add((double)(tBuilt - tBuild).count() / 1000.0);
     uint64_t aimTarget = 0;
-    if (g_autoClickMode && (!g_holdPrimaryEnabled || g_haveCursor) && (!g_needTarget || (g_lastSelId | g_lastSelKind)))
+    if (g_autoClickMode && (!g_holdPrimaryEnabled || g_haveCursor) && (!g_needTarget || (g_selected.id | g_selected.kind)))
         RedirectClick(*g_selfX, *g_playerTileY, true, 1, 0);
     if (g_autoAim && (!g_holdSideMouseReq || g_mouse45Held) && g_hlAimbotEnabled)
         aimTarget = PickAimbotTarget(0);
 
     if (g_fullBright || g_sightState != -1) {
         // Clear lightMaskField on "Light Mask" planes.
-        for (Wrapper* e : gPlanes) {
+        for (Wrapper* e : g_framePlanes) {
             if (NameHas(e, "Light Mask"))
                 if (int* t = LookupObject(e->ref)) AsTypeRec(t)->lightMaskField = 0;
         }
         // Fullbright: fade lighting planes and dim the "LIGHTING" overlay.
         if (g_fullBright) {
-            for (Wrapper* e : gPlanes) {
+            for (Wrapper* e : g_framePlanes) {
                 bool lightingPlane =
                     (NameIs(e, "") && e->disp && e->disp->planeKind == 2) || IsLightingPlaneName(e);
                 if (lightingPlane && e->disp) e->disp->alpha = 0x7f;
@@ -209,12 +203,12 @@ void FramePass() {
         }
     }
 
-    bool anyHighlight = g_disableCloak || (g_lastSelId | g_lastSelKind) || aimTarget || g_hlFriends;
+    bool anyHighlight = g_disableCloak || (g_selected.id | g_selected.kind) || aimTarget || g_hlFriends;
     if (anyHighlight) {
         for (Wrapper* m : g_curMobs) {
             if (m->GetAlpha() <= 0x7f && g_disableCloak) m->SetAlpha(0x8c);
-            if (g_lastSelKind == (unsigned)m->kind && g_lastSelId == (unsigned)m->id && m->disp)
-                m->disp->colorFx = gSelectedFxTint;
+            if (g_selected.kind == m->kind && g_selected.id == m->id && m->disp)
+                m->disp->colorFx = g_selectHighlightTint;
             if (m->CidU64() == aimTarget && m->disp)
                 m->disp->colorFx = g_colAimbot;
             if (g_hlFriends && std::find(g_friends.begin(), g_friends.end(), m->CidU64()) != g_friends.end() && m->disp)

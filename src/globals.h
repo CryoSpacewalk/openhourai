@@ -23,25 +23,24 @@ extern short*          g_selfX;
 extern short*          g_playerTileY;
 extern unsigned char** g_gameObjectRef;
 
-extern void* g_getByondVersion;
-extern void* oIsByondMemberCmd;
-extern void (*getPlayerCid)();
-using GetPlayerCidFn = void (__stdcall*)(long long*);
-inline void ReadPlayerCid(long long* out) { reinterpret_cast<GetPlayerCidFn>(getPlayerCid)(out); }
-extern void* g_stubTargetFunc;
+extern long (__thiscall* g_getByondVersion)(void*);
+extern int (__stdcall* oIsByondMemberCmd)(int);
+extern void (__stdcall* g_pGetDefaultStatCid)(long long*);
+inline void ReadPlayerCid(long long* out) { g_pGetDefaultStatCid(out); }
+extern void* oBlocked;
 
 extern std::string g_captureKeyName;
-extern std::unordered_map<std::string, Hotkey*> gHotkeyMap;
-extern std::vector<Hotkey*> g_bHotkeyList;
+extern std::unordered_map<std::string, Hotkey*> g_hotkeyLookup;
+extern std::vector<Hotkey*> g_allHotkeys;
 extern std::vector<Wrapper*> g_curMobs;
-extern std::vector<Wrapper*> gAllObjs;
-extern std::vector<Wrapper*> g_objsFlag;
-extern std::vector<Wrapper*> gPlanes;
+extern std::vector<Wrapper*> g_wrappers;
+extern std::vector<Wrapper*> g_curObjVec;
+extern std::vector<Wrapper*> g_framePlanes;
 extern std::vector<unsigned long long> g_friends;
 extern std::string g_unusedString;
 extern ColorFx* g_colAimbot;
 extern ColorFx* g_highlightFriend;
-extern ColorFx* gSelectedFxTint;
+extern ColorFx* g_selectHighlightTint;
 extern ColorMatrix* g_darkMatrixPtr;
 
 extern Config g_config;
@@ -58,14 +57,14 @@ extern char g_activeHashStr[0x21];
 extern signed char g_sightState;
 extern ClickRef g_lastClick;
 extern short g_clickedXCoord, g_recentClickYCell;
-extern unsigned g_lastSelKind, g_lastSelId;
+extern ClickRef g_selected;
 extern void* g_clientWindowMain;
 extern int* g_gameClientPtr;
 extern char g_cachedHashHex[0x21];
 
 extern bool g_aliveOnly;
 extern bool g_safeguard;
-extern bool gMobSortActive;
+extern bool g_sortMobsByIdFlag;
 extern bool g_autoAim;
 extern int  g_redirectRadius;
 extern bool g_hlAimbotEnabled;
@@ -87,7 +86,7 @@ extern float g_fontScale;
 
 extern unsigned int g_cidTableWide[256];
 extern unsigned short g_cidTable16[256];
-extern unsigned long savedCidTarget;
+extern unsigned long g_spoofTargetCidCfg;
 extern unsigned long g_savedCid;
 
 // ---- forward declarations ----
@@ -97,7 +96,6 @@ void FramePass();
 void BuildFrameObjects();
 void LoadConfig();
 void SightToggle();
-bool IsFriend(int kind, int id);
 bool RedirectClick(int x, int y, bool timed, unsigned char mods, unsigned long long exempt);
 unsigned long long PickAimbotTarget(unsigned long long exempt);
 

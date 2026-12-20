@@ -1,7 +1,4 @@
-// hourai.dll — main author translation unit.
-//
-// MSVC LTCG emits non-inlined functions in definition order and merges .rdata literals in
-// lexical first-occurrence order; the include order below matches the original single-TU layout.
+// hourai.dll — main translation unit; the feature sources in src/ are included below.
 
 #include <math.h>
 #include "imgui_demo.cpp"
@@ -36,7 +33,6 @@ extern template class std::vector<Wrapper*>;
 
 #include <unordered_set>
 #include <algorithm>
-#include <bit>
 #include <cstdint>
 #include <psapi.h>
 #include <detours.h>
