@@ -9,6 +9,25 @@ SHA256 = 5D86590766FAAEBAA0EF472C43887E4D6092D235D55E323DD54E293AFC911ED6
 Size   = 386,560 bytes
 ```
 
+## The `bitperfect` branch
+
+This branch is the **preserved bit-identical snapshot** of the reconstruction: built with the toolchain listed under
+[Build Requirements](#build-requirements), `build.bat` produces a `hourai.dll` whose every byte, and so its SHA256 above,
+equals the original release of Hourai ver. 4.15.1667. Nothing is patched in after compilation except the 8-byte PE link
+timestamp, which MSVC has no switch to set (`tools/set_timestamp.py`).
+
+- **Frozen on purpose.** Development continues on `master`, which is free to fix bugs, add features and restructure the
+  code, and so no longer reproduces the original binary. `bitperfect` stays as the reference point: the source here keeps every construct the original bytes
+  require, including the odd-looking but load-bearing ones (see
+  [Exact-Match Notes](#exact-match-notes)).
+- **Rule for this branch:** only commit changes that keep the exact SHA256 (for example documentation, or code edits
+  verified by a rebuild). Anything that changes the output belongs on `master`.
+- **Verify:** run `build.bat`, then compare the hash:
+
+```bat
+certutil -hashfile out\hourai.dll SHA256
+```
+
 ## Supported BYOND Version
 
 - **BYOND 516.1667 or newer** (32-bit x86 `dreamseeker.exe` + `byondcore.dll`, Direct3D 9 renderer)
