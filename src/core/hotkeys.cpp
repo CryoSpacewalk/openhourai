@@ -14,12 +14,20 @@
 bool                                     g_recordingKey = false;
 std::string                              g_captureKeyName;
 std::unordered_map<std::string, Hotkey*> g_hotkeyLookup;
-std::vector<Hotkey*>                     g_allHotkeys;
+std::vector<std::unique_ptr<Hotkey>>     g_allHotkeys;
 
 namespace {
 
 std::string MakeKeyString(int vk, bool shift, bool ctrl, bool alt) {
     return std::to_string(vk) + std::to_string(shift) + std::to_string(ctrl) + std::to_string(alt);
+}
+
+int ParseIntOrDefault(const char* s, int dflt) {
+    try {
+        return std::stoi(s);
+    } catch (...) {
+        return dflt;
+    }
 }
 
 } // namespace
@@ -37,24 +45,23 @@ void Hotkey::Load(const char* ini) {
     if (!std::filesystem::exists(ini, ec))
         Save(ini);
 
-    char buf[12]{};
+    char buf[16]{};
     GetPrivateProfileStringA(section.c_str(), "vk_code", "-1", buf, sizeof(buf), ini);
     if (std::strcmp(buf, "-1") == 0) Save(ini);
 
     GetPrivateProfileStringA(section.c_str(), "vk_code", "0", buf, sizeof(buf), ini);
-    vk_code = std::stoi(buf);
+    vk_code = ParseIntOrDefault(buf, vk_code);
     GetPrivateProfileStringA(section.c_str(), "block_input", "0", buf, sizeof(buf), ini);
-    block_input = std::stoi(buf) != 0;
+    block_input = ParseIntOrDefault(buf, 0) != 0;
     GetPrivateProfileStringA(section.c_str(), "shift", "0", buf, sizeof(buf), ini);
-    shift = std::stoi(buf) != 0;
+    shift = ParseIntOrDefault(buf, 0) != 0;
     GetPrivateProfileStringA(section.c_str(), "ctrl", "0", buf, sizeof(buf), ini);
-    ctrl = std::stoi(buf) != 0;
+    ctrl = ParseIntOrDefault(buf, 0) != 0;
     GetPrivateProfileStringA(section.c_str(), "alt", "0", buf, sizeof(buf), ini);
-    alt = std::stoi(buf) != 0;
+    alt = ParseIntOrDefault(buf, 0) != 0;
 
     key = MakeKeyString(vk_code, shift, ctrl, alt);
     g_hotkeyLookup[key] = this;
-    g_allHotkeys.push_back(this);
 }
 
 const char* KeyName(UINT vk) {
@@ -64,7 +71,7 @@ const char* KeyName(UINT vk) {
     case VK_MBUTTON:          return "Mouse 3";
     case VK_XBUTTON1:         return "Mouse 4";
     case VK_XBUTTON2:         return "Mouse 5";
-    case VK_BACK:
+    case VK_BACK:             return "Backspace";
     case VK_TAB:              return "Tab";
     case VK_RETURN:           return "Enter";
     case VK_PAUSE:            return "Pause";
@@ -82,7 +89,7 @@ const char* KeyName(UINT vk) {
     case VK_SNAPSHOT:         return "Print Screen";
     case VK_INSERT:           return "Insert";
     case VK_DELETE:           return "Delete";
-    case VK_LWIN:
+    case VK_LWIN:             return "Left Win";
     case VK_RWIN:             return "Right Win";
     case VK_APPS:             return "Menu";
     case VK_NUMPAD0:          return "Num 0";
@@ -130,7 +137,7 @@ const char* KeyName(UINT vk) {
     default:                  break;
     }
 
-    static char buf[256];
+    thread_local char buf[256];
     const UINT sc = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
     if (!GetKeyNameTextA(static_cast<LONG>(sc << 16), buf, sizeof(buf)))
         std::snprintf(buf, sizeof(buf), "Key 0x%X", vk);
@@ -173,8 +180,9 @@ void CreateDefaultHotkeys(const char* iniPath) {
         Hotkey("aimbot",      VK_HOME,   true, false),
     };
     for (const Hotkey& h : defaults) {
-        auto* ptr = new Hotkey(h);
+        auto ptr = std::make_unique<Hotkey>(h);
         ptr->Load(iniPath);
+        g_allHotkeys.push_back(std::move(ptr));
     }
 }
 

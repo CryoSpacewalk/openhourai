@@ -6,6 +6,7 @@
 #endif
 #include <windows.h>
 
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -31,7 +32,7 @@ struct Hotkey {
 extern bool                                    g_recordingKey;
 extern std::string                             g_captureKeyName;
 extern std::unordered_map<std::string, Hotkey*> g_hotkeyLookup;
-extern std::vector<Hotkey*>                    g_allHotkeys;
+extern std::vector<std::unique_ptr<Hotkey>>    g_allHotkeys;
 
 const char* KeyName(UINT vk);
 void        CreateDefaultHotkeys(const char* iniPath);
