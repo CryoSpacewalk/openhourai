@@ -25,17 +25,29 @@ C++ source of `hourai.dll` (**Hourai ver. 4.15.1667**, 32-bit x86), reconstructe
 
 ## Build Requirements
 
-- Visual Studio 2022 (or its Build Tools) with the x86 C++ toolset and a Windows 10/11 SDK. Any recent version works;
-  `build.bat` uses the newest installed toolset. (The exact toolchain of the original release, MSVC `14.39` with SDK
-  `10.0.22621.0`, only matters for reproducing it from the `bitperfect` branch.)
+- Visual Studio 2022 (or its Build Tools) with the x86 C++ toolset (`v143`), MSBuild, and a Windows 10/11 SDK.
+- Optional: CMake 3.20+ if building via `CMakeLists.txt` / `CMakePresets.json`.
 
 ## Building
 
+### MSBuild / `build.bat` (Recommended)
+
 ```bat
-build.bat
+build.bat                 rem incremental Release|Win32 build -> out\Release\hourai.dll
+build.bat Debug           rem incremental Debug|Win32 build   -> out\Debug\hourai.dll
+build.bat Release rebuild rem full Release rebuild
+build.bat clean           rem clean Release intermediates and output
 ```
 
-`build.bat` automatically locates Visual Studio via `vswhere.exe` (or set `VSDEVCMD` to your `VsDevCmd.bat` path). Output is written to `out\hourai.dll`.
+`build.bat` locates `MSBuild.exe` automatically via `vswhere.exe` (or set `MSBUILD` to your `MSBuild.exe` path) and builds `hourai.vcxproj` incrementally with parallel compilation (`/m`) and PDB symbols. You can also open `hourai.sln` directly in Visual Studio 2022.
+
+### CMake (Optional)
+
+```bat
+cmake --preset vs2022-x86
+cmake --build --preset release
+cmake --build --preset debug
+```
 
 ### Rebuilding `detours.lib` (Optional)
 
@@ -45,11 +57,11 @@ A prebuilt `third_party\detours\lib.X86\detours.lib` (Microsoft Detours commit `
 build_detours.bat
 ```
 
-Optionally pass a Windows SDK `Include` root to build against specific headers. The included library was built with SDK
-`10.0.19041` headers, e.g. `build_detours.bat "C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0"`.
+Optionally pass a Windows SDK `Include` root to build against specific headers. The included library was built with SDK `10.0.19041` headers, e.g. `build_detours.bat "C:\Program Files (x86)\Windows Kits\10\Include\10.0.19041.0"`.
 
 ## Project Layout
 
+- `hourai.sln`, `hourai.vcxproj`, `CMakeLists.txt`, `CMakePresets.json`, `build.bat` — MSBuild and CMake build definitions (Win32 x86, C++20, Debug & Release)
 - `src/` — modular native C++ source:
   - `dllmain.cpp`, `hourai.rc` — DLL entry point, bootstrap thread, and version resource
   - `byond/` — `byond_types.h` (`static_assert`-verified BYOND/DreamSeeker runtime structs), `offsets.{h,cpp}` (signature scanning, exports, object/type lookup), `wrapper.{h,cpp}`

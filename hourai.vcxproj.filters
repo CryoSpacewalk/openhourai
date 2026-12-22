@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\byond">
+      <UniqueIdentifier>{A1B2C3D4-1111-4000-8000-000000000001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core">
+      <UniqueIdentifier>{A1B2C3D4-1111-4000-8000-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features">
+      <UniqueIdentifier>{A1B2C3D4-1111-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\hooks">
+      <UniqueIdentifier>{A1B2C3D4-1111-4000-8000-000000000004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\ui">
+      <UniqueIdentifier>{A1B2C3D4-1111-4000-8000-000000000005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party">
+      <UniqueIdentifier>{A1B2C3D4-1111-4000-8000-000000000006}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\dllmain.cpp"><Filter>src</Filter></ClCompile>
+    <ClCompile Include="src\byond\offsets.cpp"><Filter>src\byond</Filter></ClCompile>
+    <ClCompile Include="src\byond\wrapper.cpp"><Filter>src\byond</Filter></ClCompile>
+    <ClCompile Include="src\core\config.cpp"><Filter>src\core</Filter></ClCompile>
+    <ClCompile Include="src\core\console.cpp"><Filter>src\core</Filter></ClCompile>
+    <ClCompile Include="src\core\hotkeys.cpp"><Filter>src\core</Filter></ClCompile>
+    <ClCompile Include="src\core\scan.cpp"><Filter>src\core</Filter></ClCompile>
+    <ClCompile Include="src\core\timers.cpp"><Filter>src\core</Filter></ClCompile>
+    <ClCompile Include="src\features\aimbot.cpp"><Filter>src\features</Filter></ClCompile>
+    <ClCompile Include="src\features\state.cpp"><Filter>src\features</Filter></ClCompile>
+    <ClCompile Include="src\hooks\hooks.cpp"><Filter>src\hooks</Filter></ClCompile>
+    <ClCompile Include="src\ui\menu.cpp"><Filter>src\ui</Filter></ClCompile>
+    <ClCompile Include="src\ui\overlay.cpp"><Filter>src\ui</Filter></ClCompile>
+    <ClCompile Include="third_party\imgui\imgui.cpp"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_dx9.cpp"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_win32.cpp"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\kiero\kiero.cpp"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\minhook\src\buffer.c"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\minhook\src\hook.c"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\minhook\src\trampoline.c"><Filter>third_party</Filter></ClCompile>
+    <ClCompile Include="third_party\minhook\src\hde\hde32.c"><Filter>third_party</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\byond\byond_types.h"><Filter>src\byond</Filter></ClInclude>
+    <ClInclude Include="src\byond\offsets.h"><Filter>src\byond</Filter></ClInclude>
+    <ClInclude Include="src\byond\wrapper.h"><Filter>src\byond</Filter></ClInclude>
+    <ClInclude Include="src\core\config.h"><Filter>src\core</Filter></ClInclude>
+    <ClInclude Include="src\core\console.h"><Filter>src\core</Filter></ClInclude>
+    <ClInclude Include="src\core\hotkeys.h"><Filter>src\core</Filter></ClInclude>
+    <ClInclude Include="src\core\scan.h"><Filter>src\core</Filter></ClInclude>
+    <ClInclude Include="src\core\timers.h"><Filter>src\core</Filter></ClInclude>
+    <ClInclude Include="src\features\aimbot.h"><Filter>src\features</Filter></ClInclude>
+    <ClInclude Include="src\features\state.h"><Filter>src\features</Filter></ClInclude>
+    <ClInclude Include="src\hooks\hooks.h"><Filter>src\hooks</Filter></ClInclude>
+    <ClInclude Include="src\ui\cozette_font.inc"><Filter>src\ui</Filter></ClInclude>
+    <ClInclude Include="src\ui\menu.h"><Filter>src\ui</Filter></ClInclude>
+    <ClInclude Include="src\ui\overlay.h"><Filter>src\ui</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="src\hourai.rc"><Filter>src</Filter></ResourceCompile>
+  </ItemGroup>
+</Project>
