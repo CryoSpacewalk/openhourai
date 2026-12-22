@@ -112,8 +112,8 @@ void DrawMainMenu() {
     ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_selected.kind, g_selected.id));
     {
         short ty = 0, tx = 0;
-        std::memcpy(&ty, g_playerTileY, sizeof(ty));
-        std::memcpy(&tx, g_selfX, sizeof(tx));
+        if (g_playerTileY) std::memcpy(&ty, g_playerTileY, sizeof(ty));
+        if (g_selfX)       std::memcpy(&tx, g_selfX, sizeof(tx));
         ImGui::Text("Player X:%i Y:%i", static_cast<int>(tx), static_cast<int>(ty));
     }
 

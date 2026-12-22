@@ -139,6 +139,7 @@ static std::bitset<16> g_sightFlagsMask;
 static std::bitset<16> g_origSight;
 
 void SightToggle() {
+    if (!g_gameObjectRef || !*g_gameObjectRef) return;
     unsigned* f = &(*g_gameObjectRef)->sightFlags;
     const std::bitset<16> cur(*f & 0xffff);
     switch (g_sightState) {

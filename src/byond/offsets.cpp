@@ -8,6 +8,7 @@
 namespace {
 
 void* FindByondExport(const char* name) {
+    if (!g_byondcoreModule) return nullptr;
     return reinterpret_cast<void*>(GetProcAddress(g_byondcoreModule, name));
 }
 
@@ -54,7 +55,8 @@ int(__thiscall* oClientWndMsg)(void*, int, int, int) =
     reinterpret_cast<int(__thiscall*)(void*, int, int, int)>(reinterpret_cast<char*>(g_hostModulePtr) + 0xeba0);
 
 ByondTypeRec* TypeRecord(int idx) {
-    if (idx > *g_typeEntryCount) return nullptr;
+    if (!g_typeEntryCount || !g_typeTable || !*g_typeTable) return nullptr;
+    if (idx < 0 || idx > *g_typeEntryCount) return nullptr;
     ByondTypeRec* rec = (*g_typeTable)[idx];
     if (!rec || rec->index != idx) return nullptr;
     return rec;
@@ -62,12 +64,13 @@ ByondTypeRec* TypeRecord(int idx) {
 
 ByondTypeRec* LookupObject(Cid r) {
     const int id = r.id;
-    if (id == 0) return nullptr;
+    if (id <= 0) return nullptr;
     ByondObjRec*** table = nullptr;
     if (r.kind == 1)      table = g_objTableA;
     else if (r.kind == 2) table = g_objTableB;
     else                  return nullptr;
 
+    if (!table || !*table) return nullptr;
     ByondObjRec* obj = (*table)[id];
     if (!obj) return nullptr;
     return TypeRecord(obj->typeIndex);

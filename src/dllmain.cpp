@@ -19,7 +19,7 @@ namespace {
 
 DWORD WINAPI InitThread(LPVOID) {
     Log("%s Initializing");
-    const int build = static_cast<int>(oReadBuildFn(nullptr));
+    const int build = oReadBuildFn ? static_cast<int>(oReadBuildFn(nullptr)) : 0;
     const bool ok = FindOffsets() && (build >= 1667);
 
     LoadConfig();

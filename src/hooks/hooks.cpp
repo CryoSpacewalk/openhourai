@@ -95,7 +95,7 @@ bool hkLoadMap(int a, int b, int c, int d) {
 
 char* hkMd5(const char* a) {
     char* d = oMd5HexFunc(a);
-    if (g_enableSpoof) strncpy_s(d, 0x21, g_activeHashStr, 0x21);
+    if (g_enableSpoof && d) strncpy_s(d, 0x21, g_activeHashStr, 0x20);
     return d;
 }
 
@@ -115,18 +115,18 @@ int __fastcall hkWndMsg(void* self, void* /*edx*/, int msg, int a, int b) {
 void InstallByondHooks(bool offsetsValid) {
     DetourTransactionBegin();
     DetourUpdateThread(GetCurrentThread());
-    DetourAttach(reinterpret_cast<PVOID*>(&oIsByondMemberCmd), reinterpret_cast<PVOID>(hkIsByondMember));
-    DetourAttach(reinterpret_cast<PVOID*>(&oMd5HexFunc), reinterpret_cast<PVOID>(hkMd5));
+    if (oIsByondMemberCmd) DetourAttach(reinterpret_cast<PVOID*>(&oIsByondMemberCmd), reinterpret_cast<PVOID>(hkIsByondMember));
+    if (oMd5HexFunc)       DetourAttach(reinterpret_cast<PVOID*>(&oMd5HexFunc), reinterpret_cast<PVOID>(hkMd5));
     if (offsetsValid) {
-        DetourAttach(reinterpret_cast<PVOID*>(&oBlocked), reinterpret_cast<PVOID>(hkNoOp));
+        if (oBlocked) DetourAttach(reinterpret_cast<PVOID*>(&oBlocked), reinterpret_cast<PVOID>(hkNoOp));
         if (g_cheatEnabled) {
-            DetourAttach(reinterpret_cast<PVOID*>(&oMouseMovedCommand), reinterpret_cast<PVOID>(hkGenMouseMove));
-            DetourAttach(reinterpret_cast<PVOID*>(&oOnHoverFunc), reinterpret_cast<PVOID>(hkGenMouseOver));
-            DetourAttach(reinterpret_cast<PVOID*>(&oGenMouseDownCommand), reinterpret_cast<PVOID>(hkGenMouseDown));
-            DetourAttach(reinterpret_cast<PVOID*>(&oGenMouseUp), reinterpret_cast<PVOID>(hkGenMouseUp));
-            DetourAttach(reinterpret_cast<PVOID*>(&oGenClickCommand), reinterpret_cast<PVOID>(hkGenClick));
-            DetourAttach(reinterpret_cast<PVOID*>(&oLoadMap), reinterpret_cast<PVOID>(hkLoadMap));
-            DetourAttach(reinterpret_cast<PVOID*>(&oClientWndMsg), reinterpret_cast<PVOID>(hkWndMsg));
+            if (oMouseMovedCommand)   DetourAttach(reinterpret_cast<PVOID*>(&oMouseMovedCommand), reinterpret_cast<PVOID>(hkGenMouseMove));
+            if (oOnHoverFunc)         DetourAttach(reinterpret_cast<PVOID*>(&oOnHoverFunc), reinterpret_cast<PVOID>(hkGenMouseOver));
+            if (oGenMouseDownCommand) DetourAttach(reinterpret_cast<PVOID*>(&oGenMouseDownCommand), reinterpret_cast<PVOID>(hkGenMouseDown));
+            if (oGenMouseUp)          DetourAttach(reinterpret_cast<PVOID*>(&oGenMouseUp), reinterpret_cast<PVOID>(hkGenMouseUp));
+            if (oGenClickCommand)     DetourAttach(reinterpret_cast<PVOID*>(&oGenClickCommand), reinterpret_cast<PVOID>(hkGenClick));
+            if (oLoadMap)             DetourAttach(reinterpret_cast<PVOID*>(&oLoadMap), reinterpret_cast<PVOID>(hkLoadMap));
+            if (oClientWndMsg)        DetourAttach(reinterpret_cast<PVOID*>(&oClientWndMsg), reinterpret_cast<PVOID>(hkWndMsg));
         }
     }
     DetourTransactionCommit();

@@ -14,6 +14,7 @@
 #include "ui/overlay.h"
 
 bool SafeguardBlocks() {
+    if (!g_gameObjectRef || !*g_gameObjectRef) return false;
     ByondTypeRec* t = LookupObject(g_lastClick.ref);
     return t && static_cast<int>(t->safeguardLevel) > static_cast<int>((*g_gameObjectRef)->safeguardLimit);
 }
@@ -26,7 +27,7 @@ void RememberClick(ClickEvent* e) {
 }
 
 bool SafeguardAllows(Cid r) {
-    if (g_safeguard) {
+    if (g_safeguard && g_gameObjectRef && *g_gameObjectRef) {
         ByondTypeRec* t = LookupObject(r);
         if (t) return static_cast<int>(t->safeguardLevel) <= static_cast<int>((*g_gameObjectRef)->safeguardLimit);
     }
