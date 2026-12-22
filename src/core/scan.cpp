@@ -1,7 +1,8 @@
 // Byte-pattern signature scanner.
+#include "core/scan.h"
+
 #include <windows.h>
 #include <psapi.h>
-#include <cstdint>
 
 static int HexVal(char c) {
     if ((c & ~0x20) >= 'A' && (c & ~0x20) <= 'F') return (c & ~0x20) - 'A' + 10;

@@ -1,3 +1,19 @@
+#include "hooks/hooks.h"
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <detours.h>
+
+#include <cstring>
+
+#include "byond/byond_types.h"
+#include "byond/offsets.h"
+#include "features/aimbot.h"
+#include "features/state.h"
+#include "ui/overlay.h"
+
 // BYOND / DreamSeeker Detours hooks.
 
 int __stdcall hkIsByondMember(int) { return 1; }
@@ -94,3 +110,22 @@ int __fastcall hkWndMsg(void* self, void* edx, int msg, int a, int b) {
     return r;
 }
 
+void InstallByondHooks(bool ok) {
+    DetourTransactionBegin();
+    DetourUpdateThread(GetCurrentThread());
+    DetourAttach((PVOID*)&oIsByondMemberCmd, (PVOID)hkIsByondMember);
+    DetourAttach((PVOID*)&oMd5HexFunc, (PVOID)hkMd5);
+    if (ok) {
+        DetourAttach((PVOID*)&oBlocked, (PVOID)hkNoOp);
+        if (g_cheatEnabled) {
+            DetourAttach((PVOID*)&oMouseMovedCommand, (PVOID)hkGenMouseMove);
+            DetourAttach((PVOID*)&oOnHoverFunc, (PVOID)hkGenMouseOver);
+            DetourAttach((PVOID*)&oGenMouseDownCommand, (PVOID)hkGenMouseDown);
+            DetourAttach((PVOID*)&oGenMouseUp, (PVOID)hkGenMouseUp);
+            DetourAttach((PVOID*)&oGenClickCommand, (PVOID)hkGenClick);
+            DetourAttach((PVOID*)&oLoadMap, (PVOID)hkLoadMap);
+            DetourAttach((PVOID*)&oClientWndMsg, (PVOID)hkWndMsg);
+        }
+    }
+    DetourTransactionCommit();
+}

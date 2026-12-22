@@ -1,3 +1,12 @@
+#include "core/console.h"
+
+#include <chrono>
+#include <ctime>
+#include <iomanip>
+#include <sstream>
+
+AppConsole g_console;
+
 // Returns the current local time as "[HH:MM:SS.mmm]".
 const char* Timestamp() {
     auto now = std::chrono::system_clock::now();
@@ -8,15 +17,6 @@ const char* Timestamp() {
     std::ostringstream oss;
     oss << "[" << std::put_time(&tmv, "%H:%M:%S") << '.' << std::setfill('0') << std::setw(3) << ms.count() << "]";
     return oss.str().c_str();
-}
-
-void RollingAvg::Add(double v) {
-    samples.push_back(v);
-    sum += v;
-    if (samples.size() > maxSamples) {
-        sum -= samples.front();
-        samples.pop_front();
-    }
 }
 
 void AppConsole::ClearLog() {
@@ -32,7 +32,7 @@ void AppConsole::AddLog(const char* fmt, ...) {
     char* dup = Strdup(buf); Items.push_back(dup);
 }
 
-inline AppConsole::AppConsole() : Filter("-[info]") {
+AppConsole::AppConsole() : Filter("-[info]") {
     ClearLog();
     memset(InputBuf, 0, sizeof(InputBuf));
     AutoScroll = true;
@@ -90,4 +90,3 @@ void AppConsole::Draw(const char* title, bool* p_open) {
     ImGui::EndChild();
     ImGui::End();
 }
-

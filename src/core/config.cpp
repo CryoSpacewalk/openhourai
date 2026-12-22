@@ -1,5 +1,28 @@
+#include "core/config.h"
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
+#include <cstdio>
+#include <cstring>
 #include <filesystem>
-#include "config.h"
+#include <random>
+
+#include "core/console.h"
+#include "core/hotkeys.h"
+#include "features/state.h"
+
+Config g_config;
+
+static std::string ExeDir() {
+    char p[MAX_PATH];
+    memset(p, 0, MAX_PATH);
+    GetModuleFileNameA(nullptr, p, MAX_PATH);
+    std::string::size_type pos = std::string(p).find_last_of("\\/");
+    return std::string(p).substr(0, pos);
+}
 
 static std::string BackupConfigPath(const std::string& dir);
 
@@ -195,17 +218,58 @@ static std::string BackupConfigPath(const std::string& dir) {
     return p;
 }
 
-// Name of the key being captured by the hotkey editor.
-std::string g_captureKeyName = "";
+static unsigned CidOf(const char* p, int n) {
+    unsigned crc = 0xFFFFFFFFu;
+    for (const char* e = p + n; p != e; ++p) crc = (crc << 8) ^ g_cidTable16[(crc >> 24) ^ *p];
+    return crc;
+}
 
-#include "hotkeyrec.h"
+// CID reverser (compile-time opt-in, see Help): searches the 32-digit hex hashes for one whose CID equals the
+// configured target-cid and returns its counter in *found. It takes a while, so holding F12 during launch skips it.
+static constexpr bool kEnableCidReverser = false;
 
-// Hotkey registry.
-std::unordered_map<std::string, Hotkey*> g_hotkeyLookup;
-std::vector<Hotkey*> g_allHotkeys;
-std::vector<Wrapper*> g_curMobs;
-std::vector<Wrapper*> g_wrappers;
-std::vector<Wrapper*> g_curObjVec;
-std::vector<Wrapper*> g_framePlanes;
+static bool ReverseCid(const unsigned int* table, unsigned long target, unsigned long* found) {
+    if (GetKeyState(VK_F12) & 0x8000) return false;
+    for (unsigned n = 0; n != ~0u; ++n) {
+        unsigned crc = 0xFFFFFFFFu;
+        for (int i = 0; i < 32; ++i)
+            crc = (crc << 8) ^ table[(crc >> 24) ^ (unsigned char)(i < 8 ? "0123456789abcdef"[(n >> (4 * i)) & 0xF] : '0')];
+        if (crc == target) { *found = n; return true; }
+    }
+    return false;
+}
 
+void LoadConfig() {
+    Log("%s Loading config");
+    g_config.Load();
 
+    g_cheatEnabled = g_config.GetBool("cheat-enabled");
+    g_enableSpoof = g_config.GetBool("spoofer-enabled");
+
+    // md5-hash == "1" persists the freshly generated hashBuf; "0" uses it for this session only.
+    strcpy_s(g_activeHashStr, 0x21, g_config.Get("md5-hash", std::string()).c_str());
+    g_safeguard  = g_config.GetBool("safeguard");
+    g_fontScale  = g_config.GetFloat("font-size");
+    g_uiAutoStart  = g_config.GetBool("autoinject-ui");
+    if (strcmp(g_activeHashStr, "1") == 0) {
+        Log("%s Hash is '1', replacing the hash in config with auto-generated one: %s", g_config.hashBuf);
+        std::string fresh(g_config.hashBuf);
+        std::string key("md5-hash");
+        g_config.Set(key, fresh);
+    }
+    if (strcmp(g_activeHashStr, "0") == 0 || strcmp(g_activeHashStr, "1") == 0)
+        sprintf_s(g_activeHashStr, g_config.hashBuf);
+
+    unsigned long targetCid = g_config.GetULong("target-cid");
+    if (kEnableCidReverser) {
+        g_spoofTargetCidCfg = targetCid;
+        ReverseCid(g_cidTableWide, g_spoofTargetCidCfg, &g_savedCid);
+    }
+    strcpy_s(g_cachedHashHex, 0x21, g_config.Get("cached-hash", std::string()).c_str());
+
+    CreateDefaultHotkeys(g_config.path.c_str());
+
+    if (strcmp(g_activeHashStr, "") != 0)
+        Log("%s Current hash: %s ; corresponds to CID: %u", g_activeHashStr, CidOf(g_activeHashStr, 32));
+    Log("%s Config Initialized");
+}

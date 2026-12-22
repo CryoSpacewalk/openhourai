@@ -1,13 +1,17 @@
+#include "features/state.h"
+
+#include <bitset>
+
+#include "byond/offsets.h"
+
 // Runtime flags, UI state, CID lookup tables, and shared click record.
 
-bool g_recordingKey;
 bool g_cheatEnabled = true, g_enableSpoof = true, g_uiAutoStart, g_didRedirect, g_haveCursor;
 char g_activeHashStr[0x21];
 signed char g_sightState = -1;
 ClickRef g_lastClick;
 short g_clickedXCoord, g_recentClickYCell;
 ClickRef g_selected;
-long long g_trackedWrappersLive;
 unsigned long g_spoofTargetCidCfg;
 void* g_clientWindowMain;
 ByondClientView* g_gameClientPtr;
@@ -108,14 +112,79 @@ const unsigned short g_cidTable16[256] = {
 
 unsigned long long g_nextClickBase;
 
-// Synthetic MouseParams record passed to BYOND's five click stages (0x44 bytes).
-struct ClickRec {
-    int kind, id, paramType;
-    short mx, my;
-    int flags;
-    unsigned char mods, pad15, stage, pad17;
-    const char* window;
-    int reserved1c;
-    short tileX, tileY, iconX, iconY, iconX2, iconY2, screenTileX, screenTileY, screenOffX, screenOffY;
-    int reserved34, reserved38, reserved3c, reserved40;
+std::vector<Wrapper*> g_curMobs;
+std::vector<Wrapper*> g_wrappers;
+std::vector<Wrapper*> g_curObjVec;
+std::vector<Wrapper*> g_framePlanes;
+
+std::map<int, std::map<int, std::vector<Wrapper*>>> g_spatialGrid;
+std::vector<unsigned long long> g_friends;
+std::string g_unusedString;
+
+long long g_effectsCreated;
+std::vector<std::string> g_strings = {
+    "PUNCH NAZIS !", "Trans rights are human rights !", "All Cops Are Bastards", "FREE PALESTINE!",
+    "Black Lives Matter!", "FIGHT FASCISM!", "Trump is a felon", "Protect trans kids", "Goodnight Alt-Right",
+    "Fuck Trump Fuck Elon Fuck MAGA ", "Love is Love",
 };
+
+ColorFx* g_colAimbot = new ColorFx(0x1f, 2.0f, 0xff0000ff);
+ColorFx* g_highlightFriend = new ColorFx(0x1f, 2.0f, 0xff00ff00);
+ColorFx* g_selectHighlightTint = new ColorFx(0x1f, 2.0f, 0xffff00ff);
+ColorMatrix* g_darkMatrixPtr = new ColorMatrix{ { -0.5f, 0, 0, 0,  0, -0.5f, 0, 0,  0, 0, -0.5f, 0,  0, 0, 0, 0,  1, 1, 1, 1 } };
+
+// Cycles the 16-bit sight flags preset (0x24 -> 0x21c -> 0x1e -> restored -> 0x04); resets if modified externally.
+std::bitset<16> g_sightFlagsMask, g_origSight;
+
+void SightToggle() {
+    unsigned* f = &(*g_gameObjectRef)->sightFlags;
+    std::bitset<16> cur(*f & 0xffff);
+    switch (g_sightState) {
+    case -1:
+        g_origSight = cur;
+        g_sightFlagsMask = cur;
+        g_sightFlagsMask.reset(10);
+        g_sightFlagsMask |= std::bitset<16>(0x24);
+        g_sightState = 1;
+        *f = (int)(short)g_sightFlagsMask.to_ulong();
+        return;
+    case 1:
+        if (cur == g_sightFlagsMask) {
+            g_sightFlagsMask.reset(10);
+            g_sightFlagsMask |= std::bitset<16>(0x21c);
+            g_sightState = 2;
+            *f = (int)(short)g_sightFlagsMask.to_ulong();
+            return;
+        }
+        g_sightState = -1;
+        return;
+    case 2:
+        if (cur == g_sightFlagsMask) {
+            g_sightFlagsMask.reset(10);
+            g_sightFlagsMask |= std::bitset<16>(0x1e);
+            g_sightState = 3;
+            *f = (int)(short)g_sightFlagsMask.to_ulong();
+            return;
+        }
+        g_sightState = -1;
+        return;
+    case 3:
+        if (cur == g_sightFlagsMask) {
+            g_sightFlagsMask = g_origSight;
+            g_sightState = 0;
+            *f = (int)(short)g_origSight.to_ulong();
+            return;
+        }
+        g_sightState = -1;
+        return;
+    case 0:
+        if (cur != g_sightFlagsMask) { g_sightState = -1; return; }
+        g_sightFlagsMask.reset(10);
+        g_sightFlagsMask |= std::bitset<16>(0x4);
+        g_sightState = 1;
+        *f = (int)(short)g_sightFlagsMask.to_ulong();
+        return;
+    default:
+        return;
+    }
+}

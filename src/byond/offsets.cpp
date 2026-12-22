@@ -1,17 +1,15 @@
-static void* FindByondExport(const char* name) { return reinterpret_cast<void*>(GetProcAddress(g_byondcoreModule, name)); }
+#include "byond/offsets.h"
 
-static std::string ExeDir() {
-    char p[MAX_PATH];
-    memset(p, 0, MAX_PATH);
-    GetModuleFileNameA(nullptr, p, MAX_PATH);
-    std::string::size_type pos = std::string(p).find_last_of("\\/");
-    return std::string(p).substr(0, pos);
-}
+#include <cstring>
+
+#include "core/scan.h"
+
+static void* FindByondExport(const char* name) { return reinterpret_cast<void*>(GetProcAddress(g_byondcoreModule, name)); }
 
 // Console and BYOND runtime globals.
 HMODULE g_hostModulePtr = GetModuleHandleA("dreamseeker.exe");
 HMODULE g_byondcoreModule = GetModuleHandleA("byondcore.dll");
-static HMODULE g_byondwinModule = GetModuleHandleA("byondwin.dll");
+HMODULE g_byondwinModule = GetModuleHandleA("byondwin.dll");
 ByondWorld* g_mapWorld = reinterpret_cast<ByondWorld*>(reinterpret_cast<char*>(g_byondcoreModule) + 0x413d60);
 ByondObjRec*** g_objTableA = reinterpret_cast<ByondObjRec***>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414140);
 ByondObjRec*** g_objTableB = reinterpret_cast<ByondObjRec***>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414144);
@@ -21,24 +19,22 @@ short* g_selfX = reinterpret_cast<short*>(reinterpret_cast<char*>(g_byondcoreMod
 short* g_playerTileY = reinterpret_cast<short*>(reinterpret_cast<char*>(g_byondcoreModule) + 0x412b44);
 ByondGameObj** g_gameObjectRef = reinterpret_cast<ByondGameObj**>(reinterpret_cast<char*>(g_byondcoreModule) + 0x414524);
 
-AppConsole g_console;
-
 // BYOND exports and default function pointers (resolved before g_config).
 long (__thiscall* g_getByondVersion)(void*) = reinterpret_cast<long (__thiscall*)(void*)>(FindByondExport("?GetByondVersion@ByondLib@@QAEJXZ"));
-static long (__thiscall* oReadBuildFn)(void*) = reinterpret_cast<long (__thiscall*)(void*)>(FindByondExport("?GetByondBuild@ByondLib@@QAEJXZ"));
+long (__thiscall* oReadBuildFn)(void*) = reinterpret_cast<long (__thiscall*)(void*)>(FindByondExport("?GetByondBuild@ByondLib@@QAEJXZ"));
 int (__stdcall* oIsByondMemberCmd)(int) = reinterpret_cast<int (__stdcall*)(int)>(FindByondExport("?IsByondMember@DungClient@@QAE_NPAJ@Z"));
 void (__stdcall* g_pGetDefaultStatCid)(long long*) = reinterpret_cast<void (__stdcall*)(long long*)>(FindByondExport("?GetDefaultStatCid@DSStat@@QAE?AUCid@@XZ"));
-static NameFn g_cidToName = reinterpret_cast<NameFn>(FindByondExport("?GetCidName@DungClient@@QAEPBDUCid@@@Z"));
-static char* (*oMd5HexFunc)(const char*) = reinterpret_cast<char* (*)(const char*)>(FindByondExport("?md5@@YAPBDPBD@Z"));
-static ClickFn oMouseMovedCommand = reinterpret_cast<ClickFn>(FindByondExport("?GenMouseMoveCommand@DungClient@@QAEHABUMouseParams@@@Z"));
-static ClickFn oOnHoverFunc = reinterpret_cast<ClickFn>(FindByondExport("?GenMouseOverCommand@DungClient@@QAEHABUMouseParams@@@Z"));
-static ClickFn oGenClickCommand = reinterpret_cast<ClickFn>(FindByondExport("?GenClickCommand@DungClient@@QAEHABUMouseParams@@@Z"));
-static ClickFn oGenMouseDownCommand = reinterpret_cast<ClickFn>(FindByondExport("?GenMouseDownCommand@DungClient@@QAEHABUMouseParams@@@Z"));
-static ClickFn oGenMouseUp = reinterpret_cast<ClickFn>(FindByondExport("?GenMouseUpCommand@DungClient@@QAEHABUMouseParams@@@Z"));
+NameFn g_cidToName = reinterpret_cast<NameFn>(FindByondExport("?GetCidName@DungClient@@QAEPBDUCid@@@Z"));
+char* (*oMd5HexFunc)(const char*) = reinterpret_cast<char* (*)(const char*)>(FindByondExport("?md5@@YAPBDPBD@Z"));
+ClickFn oMouseMovedCommand = reinterpret_cast<ClickFn>(FindByondExport("?GenMouseMoveCommand@DungClient@@QAEHABUMouseParams@@@Z"));
+ClickFn oOnHoverFunc = reinterpret_cast<ClickFn>(FindByondExport("?GenMouseOverCommand@DungClient@@QAEHABUMouseParams@@@Z"));
+ClickFn oGenClickCommand = reinterpret_cast<ClickFn>(FindByondExport("?GenClickCommand@DungClient@@QAEHABUMouseParams@@@Z"));
+ClickFn oGenMouseDownCommand = reinterpret_cast<ClickFn>(FindByondExport("?GenMouseDownCommand@DungClient@@QAEHABUMouseParams@@@Z"));
+ClickFn oGenMouseUp = reinterpret_cast<ClickFn>(FindByondExport("?GenMouseUpCommand@DungClient@@QAEHABUMouseParams@@@Z"));
 void* oBlocked = reinterpret_cast<char*>(g_hostModulePtr) + 0x43aa0;
-static bool (*oLoadMap)(int, int, int, int) =
+bool (*oLoadMap)(int, int, int, int) =
     reinterpret_cast<bool (*)(int, int, int, int)>(reinterpret_cast<char*>(g_byondcoreModule) + 0x2e2b0);
-static int (__thiscall* oClientWndMsg)(void*, int, int, int) = reinterpret_cast<int (__thiscall*)(void*, int, int, int)>(reinterpret_cast<char*>(g_hostModulePtr) + 0xeba0);
+int (__thiscall* oClientWndMsg)(void*, int, int, int) = reinterpret_cast<int (__thiscall*)(void*, int, int, int)>(reinterpret_cast<char*>(g_hostModulePtr) + 0xeba0);
 
 // Type record by index, validated against its own index field.
 ByondTypeRec* TypeRecord(int idx) {
@@ -95,14 +91,14 @@ const char* ObjectName(Wrapper* e) {
     return !e->typeRec ? g_cidToName(g_gameObjectRef, g_gameObjectRef, e->kind, e->id) : e->typeRec->name;
 }
 
-static bool NameHas(Wrapper* e, const char* s) { const char* n = ObjectName(e); return n && strstr(n, s); }
+bool NameHas(Wrapper* e, const char* s) { const char* n = ObjectName(e); return n && strstr(n, s); }
 
-static bool NameIs(Wrapper* e, const char* s) { const char* n = ObjectName(e); return n && strcmp(n, s) == 0; }
+bool NameIs(Wrapper* e, const char* s) { const char* n = ObjectName(e); return n && strcmp(n, s) == 0; }
 
-static const char* NameFind(Wrapper* e, const char* s) { const char* n = ObjectName(e); return n ? strstr(n, s) : nullptr; }
+const char* NameFind(Wrapper* e, const char* s) { const char* n = ObjectName(e); return n ? strstr(n, s) : nullptr; }
 
 // Lighting-plane name predicate.
-static bool IsLightingPlaneName(Wrapper* e) {
+bool IsLightingPlaneName(Wrapper* e) {
     const char* n;
     return NameFind(e, "lighting_plane") ||
            NameFind(e, "lighting plane master") ||
@@ -111,7 +107,7 @@ static bool IsLightingPlaneName(Wrapper* e) {
            ((n = ObjectName(e)) && strcmp(n, "Lighting") == 0);
 }
 
-static std::vector<Wrapper*> BuildPlanes() {
+std::vector<Wrapper*> BuildPlanes() {
     std::vector<Wrapper*> planes;
     short cnt = (short)g_mapWorld->planeCount;
     for (int i = 0; i < cnt; i++) {
@@ -123,7 +119,7 @@ static std::vector<Wrapper*> BuildPlanes() {
 }
 
 // All 11 patterns must match for the running BYOND build to be supported.
-static bool FindOffsets() {
+bool FindOffsets() {
     int n = 0;
     auto grab = [&](void*& dst, const char* mod, const char* pat, int off) {
         auto* p = (uintptr_t*)PatternScan(mod, pat, off);
@@ -154,4 +150,3 @@ static bool FindOffsets() {
     fn(reinterpret_cast<void*&>(oClientWndMsg), "dreamseeker.exe", "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 51 56 57 A1 ?? ?? ?? ?? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B F9 89 7D F0");
     return n == 11;
 }
-

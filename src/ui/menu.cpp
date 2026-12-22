@@ -1,13 +1,19 @@
-enum class SafeguardStatus { Allowed, Flagged, LowHealth, Blocked };
+#include "ui/menu.h"
 
-static SafeguardStatus CheckSafeguard(Cid r) {
-    if (!g_safeguard) return SafeguardStatus::Allowed;
-    ByondTypeRec* type = LookupObject(r);
-    if (!type) return SafeguardStatus::Allowed;
-    if (type->IsFlagged()) return SafeguardStatus::Flagged;
-    if (type->HasLowHealth()) return SafeguardStatus::LowHealth;
-    return SafeguardAllows(r) ? SafeguardStatus::Allowed : SafeguardStatus::Blocked;
-}
+#include <imgui.h>
+
+#include <algorithm>
+#include <cstring>
+#include <string>
+#include <unordered_set>
+
+#include "byond/offsets.h"
+#include "core/config.h"
+#include "core/console.h"
+#include "core/hotkeys.h"
+#include "core/timers.h"
+#include "features/aimbot.h"
+#include "features/state.h"
 
 static inline void SaveSafeguardVal(const std::string& key, const char* val) {
     std::string sgVal(val);
@@ -173,4 +179,3 @@ void DrawMainMenu() {
         ImGui::End();
     }
 }
-

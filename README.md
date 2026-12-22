@@ -16,10 +16,10 @@ C++ source of `hourai.dll` (**Hourai ver. 4.15.1667**, 32-bit x86), reconstructe
 ## Supported BYOND Version
 
 - **BYOND 516.1667 or newer** (32-bit x86 `dreamseeker.exe` + `byondcore.dll`, Direct3D 9 renderer)
-- On injection, `InitThread` (`src/src/dllmain.inl`) queries `ByondLib::GetByondBuild()` and enforces **`build >= 1667`** (`0x683`). Older BYOND builds (such as 515.x or 516 builds `< 1667`) are rejected with `"Offsets invalid for your build, use 1667 or newer"`.
+- On injection, `InitThread` (`src/dllmain.cpp`) queries `ByondLib::GetByondBuild()` and enforces **`build >= 1667`** (`0x683`). Older BYOND builds (such as 515.x or 516 builds `< 1667`) are rejected with `"Offsets invalid for your build, use 1667 or newer"`.
 - Runtime compatibility on newer BYOND 516+ builds depends on:
-  1. All **11 signature patterns** in `FindOffsets()` (`src/src/objects_offsets.inl`) matching `byondcore.dll` and `dreamseeker.exe`.
-  2. BYOND's internal struct layouts (`src/byond_types.h` — `ByondDisplayRec` size `0xd8`, `ByondWorld`, `ByondTypeRec`, `ByondGameObj`, `ByondClientView`, `ByondClickParams`) remaining compatible.
+  1. All **11 signature patterns** in `FindOffsets()` (`src/byond/offsets.cpp`) matching `byondcore.dll` and `dreamseeker.exe`.
+  2. BYOND's internal struct layouts (`src/byond/byond_types.h` — `ByondDisplayRec` size `0xd8`, `ByondWorld`, `ByondTypeRec`, `ByondGameObj`, `ByondClientView`, `ByondClickParams`) remaining compatible.
   3. Exported C++ symbols in `byondcore.dll` (`ByondLib::GetByondBuild`, `DungClient::GetCidName`, `DungClient::GenMouse*Command`, `DSStat::GetDefaultStatCid`, `md5`, etc.) remaining unchanged.
 - Originally tested by the author against SS13 codebases including Colonial Marines, Monkeystation, and Aurora (per the in-menu Help text).
 
@@ -50,17 +50,19 @@ Optionally pass a Windows SDK `Include` root to build against specific headers. 
 
 ## Project Layout
 
-- `src/` — native C++ author source:
-  - `hourai.cpp` — main translation unit directly `#include`ing 11 modular `src/*.inl` files in original definition order
-  - `byond_types.h` — compile-time `static_assert`-verified BYOND/DreamSeeker runtime structs (`ByondDisplayRec`, `ByondWorld`, `ByondObjRec`, `ByondTypeRec`, `ByondGameObj`, `ByondClientView`, `ByondClickParams`)
-  - `globals.h`, `wrapper.h`, `config.h`, `console.h`, `hotkeyrec.h`, `timers.h`, `scan.cpp`, `framework.h`, `pch.h`, `pch.cpp`, `hourai.rc`, `style_table.inc`
-  - `cozette_font.inc` — the UI font: upstream CozetteVector (Cozette v.1.29.0) subset with fontTools `pyftsubset` to Dear ImGui's Cyrillic glyph ranges and embedded with ImGui's `binary_to_compressed_c -base85`; the exact commands and the upstream file's SHA256 are in its header
+- `src/` — modular native C++ source:
+  - `dllmain.cpp`, `hourai.rc` — DLL entry point, bootstrap thread, and version resource
+  - `byond/` — `byond_types.h` (`static_assert`-verified BYOND/DreamSeeker runtime structs), `offsets.{h,cpp}` (signature scanning, exports, object/type lookup), `wrapper.{h,cpp}`
+  - `core/` — `scan.{h,cpp}` (pattern scanner), `config.{h,cpp}` (INI config & migration), `console.{h,cpp}` (ImGui log console), `hotkeys.{h,cpp}` (hotkey persistence, editor, dispatch), `timers.{h,cpp}`
+  - `features/` — `state.{h,cpp}` (shared toggles, world caches, fullbright/sight helpers, CID tables), `aimbot.{h,cpp}` (safeguard, click redirection, per-frame world pass)
+  - `hooks/` — `hooks.{h,cpp}` (BYOND / DreamSeeker Detours hooks)
+  - `ui/` — `overlay.{h,cpp}` (Kiero/D3D9 `Present`/`Reset` hooks, Win32 input hooks, ImGui lifecycle & theme), `menu.{h,cpp}` (main menu, mobs/friends panel, help dialog), `cozette_font.inc` (embedded CozetteVector v1.29.0 font)
 - `third_party/` — vendored libraries with upstream licenses:
   - **Dear ImGui** `1.84 WIP` (`f99fe72c4`, MIT)
   - **Kiero** `1.2.6` (MIT)
   - **MinHook** `1.3.3` (BSD-2-Clause)
   - **Microsoft Detours** `24357c6` (MIT)
-  - **Cozette** font `v.1.29.0` (MIT; only its licence is stored here, the font itself is embedded in `src/cozette_font.inc`)
+  - **Cozette** font `v.1.29.0` (MIT; only its licence is stored here, the font itself is embedded in `src/ui/cozette_font.inc`)
 
 ## Notes from the Exact Match
 

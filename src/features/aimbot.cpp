@@ -1,16 +1,31 @@
+#include "features/aimbot.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "byond/offsets.h"
+#include "core/timers.h"
+#include "features/state.h"
+#include "ui/overlay.h"
+
 // Safeguard: refuse targets whose type safeguardLevel exceeds the game object's safeguardLimit.
-static bool SafeguardBlocks() {
+bool SafeguardBlocks() {
     Cid r = g_lastClick.ref;
     ByondTypeRec* t = LookupObject(r);
     return t && (int)t->safeguardLevel > (int)(*g_gameObjectRef)->safeguardLimit;
 }
 
-static void RememberClick(ClickEvent* e) {
+void RememberClick(ClickEvent* e) {
     ByondClickParams* c = AsClick(e);
     g_clickedXCoord = c->x; g_recentClickYCell = c->y; g_lastClick = c->cid;
 }
 
-static bool SafeguardAllows(Cid r) {
+bool SafeguardAllows(Cid r) {
     if (g_safeguard) {
         ByondTypeRec* t = LookupObject(r);
         if (t) return t->safeguardLevel <= (int)(*g_gameObjectRef)->safeguardLimit;
@@ -18,13 +33,22 @@ static bool SafeguardAllows(Cid r) {
     return true;
 }
 
-static bool SafeguardBlocksTarget(Wrapper* w) {
+bool SafeguardBlocksTarget(Wrapper* w) {
     if (g_safeguard) {
         ByondTypeRec* t = LookupObject(w->ref);
         if (t && t->IsFlagged()) return true;
         if (t && (t->HasLowHealth() || !SafeguardAllows(w->ref))) return true;
     }
     return false;
+}
+
+SafeguardStatus CheckSafeguard(Cid r) {
+    if (!g_safeguard) return SafeguardStatus::Allowed;
+    ByondTypeRec* type = LookupObject(r);
+    if (!type) return SafeguardStatus::Allowed;
+    if (type->IsFlagged()) return SafeguardStatus::Flagged;
+    if (type->HasLowHealth()) return SafeguardStatus::LowHealth;
+    return SafeguardAllows(r) ? SafeguardStatus::Allowed : SafeguardStatus::Blocked;
 }
 
 // Finds the nearest eligible mob around (x, y) and replays the five click stages on it.
@@ -207,4 +231,3 @@ void FramePass() {
     auto tEnd = std::chrono::steady_clock::now();
     g_tickTimerClock.Add((double)(tEnd - tStart).count() / 1000.0);
 }
-

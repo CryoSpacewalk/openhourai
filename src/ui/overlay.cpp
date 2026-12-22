@@ -1,10 +1,30 @@
+#include "ui/overlay.h"
+
+#include <d3d9.h>
+#include <imgui.h>
+#include <backends/imgui_impl_dx9.h>
+#include <backends/imgui_impl_win32.h>
+#include <kiero.h>
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "core/console.h"
+#include "core/hotkeys.h"
+#include "features/state.h"
+#include "ui/cozette_font.inc"
+#include "ui/menu.h"
+
+int ForwardToImGui(int nCode, unsigned msg, void* data, char isMouse);
+
 typedef HRESULT(__stdcall* Reset_t)(IDirect3DDevice9*, D3DPRESENT_PARAMETERS*);
 typedef HRESULT(__stdcall* Present_t)(IDirect3DDevice9*, const RECT*, const RECT*, HWND, const RGNDATA*);
 static Reset_t   oReset;
 static Present_t oPresent;
-static bool      g_mouse45Held;
+bool             g_mouse45Held;
 static WNDPROC   g_oWndProc;
-static bool      g_uiVisible = true;
+bool             g_uiVisible = true;
 
 LRESULT CALLBACK SubclassProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     ImGuiIO& io = ImGui::GetIO();
@@ -185,7 +205,7 @@ HRESULT __stdcall hkPresent(IDirect3DDevice9* dev, const RECT* a, const RECT* b,
     }
 
     {
-#include "style_table.inc"
+#include "ui/style_table.inc"
     }
     ImGui::GetStyle().WindowRounding = 0.0f;
     if (g_uiVisible) {
@@ -224,16 +244,3 @@ DWORD UiThread(LPVOID) {
     kiero::bind(17, (void**)&oPresent, hkPresent);
     return 1;
 }
-
-Config g_config;
-RollingAvg g_tickTimerClock;
-RollingAvg g_buildTimer;
-long long g_effectsCreated;
-std::vector<std::string> g_strings = {
-    "PUNCH NAZIS !", "Trans rights are human rights !", "All Cops Are Bastards", "FREE PALESTINE!",
-    "Black Lives Matter!", "FIGHT FASCISM!", "Trump is a felon", "Protect trans kids", "Goodnight Alt-Right",
-    "Fuck Trump Fuck Elon Fuck MAGA ", "Love is Love",
-};
-// 4x5 color matrix applied to LIGHTING planes: rgb' = 1 - 0.5*rgb, alpha = 1.
-struct ColorMatrix { float m[20]; };
-ColorMatrix* g_darkMatrixPtr = new ColorMatrix{ { -0.5f, 0, 0, 0,  0, -0.5f, 0, 0,  0, 0, -0.5f, 0,  0, 0, 0, 0,  1, 1, 1, 1 } };

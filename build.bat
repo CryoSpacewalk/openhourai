@@ -45,7 +45,12 @@ if not exist out mkdir out
 del /q out\*.obj out\hourai.res 2>nul
 
 cl /nologo %CF% %AF% /I%SRC% /I%TP%\kiero /I%TP% /I%TP%\imgui /I%TP%\detours\include /Fo:out\ /c ^
-  %SRC%\hourai.cpp %SRC%\scan.cpp %SRC%\pch.cpp > out\cl.log 2>&1
+  %SRC%\dllmain.cpp ^
+  %SRC%\byond\offsets.cpp %SRC%\byond\wrapper.cpp ^
+  %SRC%\core\config.cpp %SRC%\core\console.cpp %SRC%\core\hotkeys.cpp %SRC%\core\scan.cpp %SRC%\core\timers.cpp ^
+  %SRC%\features\aimbot.cpp %SRC%\features\state.cpp ^
+  %SRC%\hooks\hooks.cpp ^
+  %SRC%\ui\menu.cpp %SRC%\ui\overlay.cpp > out\cl.log 2>&1
 if errorlevel 1 (echo cl author failed, see out\cl.log & exit /b 1)
 
 cl /nologo %CF% %AF% /I%TP%\kiero /I%TP%\minhook\include /I%TP% /I%TP%\imgui /Fo:out\ /c ^
@@ -64,9 +69,9 @@ if errorlevel 1 (echo rc failed & exit /b 1)
 set VSLIBS=kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib
 
 link /nologo /MANIFEST:EMBED /MANIFESTUAC:NO /DLL /LTCG /BASE:0x10000000 /MAP:out\h.map /OUT:out\hourai.dll ^
-  out\hourai.obj out\pch.obj ^
+  out\dllmain.obj out\offsets.obj out\wrapper.obj out\config.obj out\console.obj out\hotkeys.obj out\scan.obj out\timers.obj out\aimbot.obj out\state.obj out\hooks.obj out\menu.obj out\overlay.obj ^
   out\imgui.obj out\imgui_draw.obj out\imgui_impl_dx9.obj out\imgui_impl_win32.obj out\imgui_tables.obj out\imgui_widgets.obj ^
-  out\kiero.obj out\buffer.obj out\hde32.obj out\hook.obj out\trampoline.obj out\scan.obj ^
+  out\kiero.obj out\buffer.obj out\hde32.obj out\hook.obj out\trampoline.obj ^
   out\hourai.res %VSLIBS% d3d9.lib %TP%\detours\lib.X86\detours.lib > out\link.log 2>&1
 if errorlevel 1 (echo link failed, see out\link.log & exit /b 1)
 

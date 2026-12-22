@@ -16,7 +16,7 @@ struct AppConsole {
     bool                 AutoScroll;
     bool                 ScrollToBottom;
 
-    // Defined in console_ui.inl.
+    // Defined in console.cpp.
     AppConsole();
     ~AppConsole() { ClearLog(); }
 
@@ -26,6 +26,8 @@ struct AppConsole {
 };
 
 extern AppConsole g_console;
+
+void DrawConsole(bool* open);
 
 // Returns the current local time as "[HH:MM:SS.mmm]".
 const char* Timestamp();

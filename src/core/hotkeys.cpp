@@ -1,3 +1,21 @@
+#include "core/hotkeys.h"
+
+#include <cstdio>
+#include <cstring>
+
+#include "byond/offsets.h"
+#include "core/console.h"
+#include "features/state.h"
+#include "ui/overlay.h"
+
+bool g_recordingKey;
+// Name of the key being captured by the hotkey editor.
+std::string g_captureKeyName = "";
+
+// Hotkey registry.
+std::unordered_map<std::string, Hotkey*> g_hotkeyLookup;
+std::vector<Hotkey*> g_allHotkeys;
+
 // Loads one hotkey from the INI, saving defaults if missing.
 void Hotkey::Load(const char* ini) {
     FILE* f = fopen(ini, "r");
@@ -83,33 +101,47 @@ void Hotkey::DrawEditor(const char* ini) {
     }
 }
 
-#include <map>
-std::map<int, std::map<int, std::vector<Wrapper*>>> g_spatialGrid;
-std::vector<unsigned long long> g_friends;
-std::string g_unusedString;
-
-// Highlight effect written to a display record's colorFx slot by FramePass.
-struct ColorFx {
-    unsigned char type;
-    unsigned char state;
-    int kind;
-    float scale;
-    char pad0[0x18];
-    unsigned color;
-    char pad1[0x20];
-    ColorFx(int k, float sc, unsigned c) {
-        memset(this, 0, sizeof(*this));
-        type = 3;
-        state = 1;
-        ++g_effectsCreated;
-        kind = k;
-        scale = sc;
-        color = c;
+void CreateDefaultHotkeys(const char* iniPath) {
+    std::vector<Hotkey> recs = {
+        Hotkey(std::string("fullbright"),  VK_INSERT, true, false),
+        Hotkey(std::string("sight"),       VK_PAUSE,  true, false),
+        Hotkey(std::string("autoclicker"), VK_SCROLL, true, false),
+        Hotkey(std::string("showui"),      VK_HOME,   true, true),
+        Hotkey(std::string("aimbot"),      VK_HOME,   true, false),
+    };
+    for (Hotkey h : recs) {
+        Hotkey* p = new Hotkey(h);
+        p->Load(iniPath);
     }
-};
-static_assert(sizeof(ColorFx) == 0x48, "ColorFx size");
-ColorFx* g_colAimbot = new ColorFx(0x1f, 2.0f, 0xff0000ff);
-ColorFx* g_highlightFriend = new ColorFx(0x1f, 2.0f, 0xff00ff00);
-ColorFx* g_selectHighlightTint = new ColorFx(0x1f, 2.0f, 0xffff00ff);
+}
 
+static inline bool IsName(const char* s, const char* lit) { if (s) return strcmp(s, lit) == 0; return false; }
 
+bool __fastcall RunHotkey(const Hotkey& h) {
+    Log("%s [info] Parsing key %s, hotkey: %s", KeyName(h.vk_code), h.section.c_str());
+    if (IsName(h.section.c_str(), "fullbright")) {
+        ByondGameObj* o = *g_gameObjectRef;
+        if (!g_fullBright) { g_storedLightByte = o->GetLight(); o->SetLight(100); }
+        else if (o->GetLight() == 'd') o->SetLight(g_storedLightByte);
+        g_fullBright = !g_fullBright;
+        Log("%s [info] HK Fullbright toggled");
+        return h.block_input;
+    }
+    if (IsName(h.section.c_str(), "aimbot")) {
+        g_autoAim = !g_autoAim;                Log("%s [info] HK Aimbot toggled");
+        return h.block_input;
+    }
+    if (IsName(h.section.c_str(), "autoclicker")) {
+        g_autoClickMode = !g_autoClickMode;          Log("%s [info] HK Autoclicker toggled");
+        return h.block_input;
+    }
+    if (IsName(h.section.c_str(), "showui")) {
+        g_uiVisible = !g_uiVisible;          Log("%s [info] HK UI toggled");
+        return h.block_input;
+    }
+    if (IsName(h.section.c_str(), "sight")) {
+        SightToggle();                       Log("%s [info] HK sight toggled");
+        return h.block_input;
+    }
+    return false;
+}

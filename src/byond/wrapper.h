@@ -1,6 +1,6 @@
 // Per-frame wrapper around a BYOND display record.
 #pragma once
-#include "byond_types.h"
+#include "byond/byond_types.h"
 
 inline bool HpInRange(const ByondDisplayRec* d) { int hp = (int)((double)d->hp * 100.05); return hp >= 380 && hp <= 500; }
 

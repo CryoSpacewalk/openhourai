@@ -2,13 +2,37 @@
 // Field offsets and struct sizes follow the client's in-memory layout (BYOND build 1667+).
 #pragma once
 #include <cstddef>
+#include <cstring>
 
 // BYOND client id (DSStat/DungClient "Cid"): 8 bytes, kind in the low byte, id in the high dword.
 struct Cid { char kind; int id; };
 static_assert(sizeof(Cid) == 8, "Cid is 8 bytes");
 
-struct ColorFx;
-struct ColorMatrix;
+extern long long g_effectsCreated;
+
+// Highlight effect written to a display record's colorFx slot by FramePass.
+struct ColorFx {
+    unsigned char type;
+    unsigned char state;
+    int kind;
+    float scale;
+    char pad0[0x18];
+    unsigned color;
+    char pad1[0x20];
+    ColorFx(int k, float sc, unsigned c) {
+        memset(this, 0, sizeof(*this));
+        type = 3;
+        state = 1;
+        ++g_effectsCreated;
+        kind = k;
+        scale = sc;
+        color = c;
+    }
+};
+static_assert(sizeof(ColorFx) == 0x48, "ColorFx size");
+
+// 4x5 color matrix applied to LIGHTING planes: rgb' = 1 - 0.5*rgb, alpha = 1.
+struct ColorMatrix { float m[20]; };
 
 // BYOND display record (0xd8 bytes per entry in ByondWorld::records)
 struct ByondDisplayRec {
@@ -131,3 +155,18 @@ static_assert(offsetof(ByondClickParams, y) == 0x22, "ByondClickParams::y");
 
 // Typed view of the parameter block behind a ClickEvent*.
 inline ByondClickParams*       AsClick(void* p)                  { return reinterpret_cast<ByondClickParams*>(p); }
+
+// Synthetic MouseParams record passed to BYOND's five click stages (0x44 bytes).
+struct ClickRec {
+    int kind, id, paramType;
+    short mx, my;
+    int flags;
+    unsigned char mods, pad15, stage, pad17;
+    const char* window;
+    int reserved1c;
+    short tileX, tileY, iconX, iconY, iconX2, iconY2, screenTileX, screenTileY, screenOffX, screenOffY;
+    int reserved34, reserved38, reserved3c, reserved40;
+};
+
+struct ClickEvent;
+using ClickFn     = int (__fastcall*)(void*, void*, ClickEvent*);

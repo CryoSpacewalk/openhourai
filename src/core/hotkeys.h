@@ -2,6 +2,8 @@
 #pragma once
 #include <windows.h>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 // Hotkey binding record, stored in the config INI.
 struct Hotkey {
@@ -26,3 +28,12 @@ struct Hotkey {
     void Load(const char* iniPath);
     void DrawEditor(const char* iniPath);
 };
+
+extern bool                                     g_recordingKey;
+extern std::string                              g_captureKeyName;
+extern std::unordered_map<std::string, Hotkey*> g_hotkeyLookup;
+extern std::vector<Hotkey*>                     g_allHotkeys;
+
+const char* __fastcall KeyName(UINT vk);
+void CreateDefaultHotkeys(const char* iniPath);
+bool __fastcall RunHotkey(const Hotkey& h);

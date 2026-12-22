@@ -1,3 +1,18 @@
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
+#include <cstdlib>
+#include <ctime>
+
+#include "byond/offsets.h"
+#include "core/config.h"
+#include "core/console.h"
+#include "features/state.h"
+#include "hooks/hooks.h"
+#include "ui/overlay.h"
+
 extern "C" __declspec(dllexport) void __stdcall ExportFunc() {}
 
 static DWORD WINAPI InitThread(LPVOID) {
@@ -9,23 +24,7 @@ static DWORD WINAPI InitThread(LPVOID) {
     LoadConfig();
     Log("%s Hooking");
 
-    DetourTransactionBegin();
-    DetourUpdateThread(GetCurrentThread());
-    DetourAttach((PVOID*)&oIsByondMemberCmd, (PVOID)hkIsByondMember);
-    DetourAttach((PVOID*)&oMd5HexFunc, (PVOID)hkMd5);
-    if (ok) {
-        DetourAttach((PVOID*)&oBlocked, (PVOID)hkNoOp);
-        if (g_cheatEnabled) {
-            DetourAttach((PVOID*)&oMouseMovedCommand, (PVOID)hkGenMouseMove);
-            DetourAttach((PVOID*)&oOnHoverFunc, (PVOID)hkGenMouseOver);
-            DetourAttach((PVOID*)&oGenMouseDownCommand, (PVOID)hkGenMouseDown);
-            DetourAttach((PVOID*)&oGenMouseUp, (PVOID)hkGenMouseUp);
-            DetourAttach((PVOID*)&oGenClickCommand, (PVOID)hkGenClick);
-            DetourAttach((PVOID*)&oLoadMap, (PVOID)hkLoadMap);
-            DetourAttach((PVOID*)&oClientWndMsg, (PVOID)hkWndMsg);
-        }
-    }
-    DetourTransactionCommit();
+    InstallByondHooks(ok);
 
     srand((unsigned)_time64(nullptr)); rand();
     if (!ok) {

@@ -23,5 +23,6 @@ struct Config {
     float GetFloat(const std::string& k, float dflt = 0.0f);
 };
 
-// Hotkey is defined in hotkeyrec.h, included in config_impl.inl before Hotkey::Load.
-struct Hotkey;
+extern Config g_config;
+
+void LoadConfig();
