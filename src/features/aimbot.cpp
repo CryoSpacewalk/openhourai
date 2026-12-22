@@ -52,25 +52,25 @@ SafeguardStatus CheckSafeguard(Cid r) {
     return SafeguardAllows(r) ? SafeguardStatus::Allowed : SafeguardStatus::Blocked;
 }
 
-bool RedirectClick(int x, int y, bool timed, unsigned char mods, unsigned long long exempt) {
-    if (x == -1 || y == -1) return false;
+namespace {
+
+Wrapper* FindBestAimbotTarget(int x, int y, unsigned long long exempt) {
+    if (x == -1 || y == -1) return nullptr;
     if (static_cast<char>(exempt) != 1) exempt = 0;
-    if (g_needTarget && !(g_selected.id | g_selected.kind)) return false;
+    if (g_needTarget && !(g_selected.id | g_selected.kind)) return nullptr;
 
     long long player = 0;
     ReadPlayerCid(&player);
     player >>= 32;
 
-    const long long now =
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
-            .count();
-    if (timed && static_cast<long long>(g_nextClickBase) >= now - g_clickDelayMs)
-        return false;
-
     std::vector<std::pair<int, Wrapper*>> cands;
     for (int i = -g_redirectRadius; i <= g_redirectRadius; i++) {
+        const auto colIt = g_spatialGrid.find(x + i);
+        if (colIt == g_spatialGrid.end()) continue;
         for (int j = -g_redirectRadius; j <= g_redirectRadius; j++) {
-            for (Wrapper* w : g_spatialGrid[x + i][y + j]) {
+            const auto cellIt = colIt->second.find(y + j);
+            if (cellIt == colIt->second.end()) continue;
+            for (Wrapper* w : cellIt->second) {
                 const int dx = std::abs(w->GetX() - x);
                 const int dy = std::abs(w->GetY() - y);
                 if (static_cast<char>(w->kind) == 1 && (w->CidI64() >> 32) != player &&
@@ -85,18 +85,29 @@ bool RedirectClick(int x, int y, bool timed, unsigned char mods, unsigned long l
     }
 
     std::sort(cands.begin(), cands.end());
-    Wrapper* w = nullptr;
-    for (const auto& c : cands) {
-        Wrapper* m = c.second;
-        if (!((g_selected.id | g_selected.kind) == 0 || (g_selected.kind == m->kind && g_selected.id == m->id)))
+    for (const auto& [score, w] : cands) {
+        (void)score;
+        if (!((g_selected.id | g_selected.kind) == 0 || (g_selected.kind == w->kind && g_selected.id == w->id)))
             continue;
-        if (std::find(g_friends.begin(), g_friends.end(), m->CidU64()) != g_friends.end())
+        if (std::find(g_friends.begin(), g_friends.end(), w->CidU64()) != g_friends.end())
             continue;
-        if (SafeguardBlocksTarget(m))
+        if (SafeguardBlocksTarget(w))
             continue;
-        w = m;
-        break;
+        return w;
     }
+    return nullptr;
+}
+
+} // namespace
+
+bool RedirectClick(int x, int y, bool timed, unsigned char mods, unsigned long long exempt) {
+    const long long now =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
+            .count();
+    if (timed && static_cast<long long>(g_nextClickBase) >= now - g_clickDelayMs)
+        return false;
+
+    Wrapper* w = FindBestAimbotTarget(x, y, exempt);
     if (!w) return false;
 
     ClickRec ev{};
@@ -145,48 +156,9 @@ bool RedirectClick(int x, int y, bool timed, unsigned char mods, unsigned long l
     return true;
 }
 
-// Read-only variant of RedirectClick starting from the last clicked cell.
-unsigned long long PickAimbotTarget(unsigned long long last) {
-    last = g_lastClick.CidU64();
-    const short y = g_recentClickYCell;
-    const short x = g_clickedXCoord;
-    if (x == -1 || y == -1) return 0;
-    if (static_cast<char>(last) != 1) last = 0;
-    if (g_needTarget && !(g_selected.id | g_selected.kind)) return 0;
-
-    long long player = 0;
-    ReadPlayerCid(&player);
-    player >>= 32;
-
-    std::vector<std::pair<int, Wrapper*>> cands;
-    for (int i = -g_redirectRadius; i <= g_redirectRadius; i++) {
-        for (int j = -g_redirectRadius; j <= g_redirectRadius; j++) {
-            for (Wrapper* w : g_spatialGrid[x + i][y + j]) {
-                const int dx = std::abs(w->GetX() - x);
-                const int dy = std::abs(w->GetY() - y);
-                if (static_cast<char>(w->kind) == 1 && (w->CidI64() >> 32) != player &&
-                    (!g_aliveOnly || (w->disp && HpInRange(w->disp)))) {
-                    int score = dy + dx + 1;
-                    if (last != 0 && w->CidU64() == last)
-                        score = dy + dx;
-                    cands.push_back({ score, w });
-                }
-            }
-        }
-    }
-
-    std::sort(cands.begin(), cands.end());
-    for (const auto& c : cands) {
-        Wrapper* w = c.second;
-        if (!((g_selected.id | g_selected.kind) == 0 || (g_selected.kind == w->kind && g_selected.id == w->id)))
-            continue;
-        if (std::find(g_friends.begin(), g_friends.end(), w->CidU64()) != g_friends.end())
-            continue;
-        if (SafeguardBlocksTarget(w))
-            continue;
-        return w->CidU64();
-    }
-    return 0;
+unsigned long long PickAimbotTarget(unsigned long long /*exempt*/) {
+    Wrapper* w = FindBestAimbotTarget(g_clickedXCoord, g_recentClickYCell, g_lastClick.CidU64());
+    return w ? w->CidU64() : 0;
 }
 
 void BuildFrameObjects() {
