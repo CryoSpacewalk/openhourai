@@ -201,7 +201,7 @@ LRESULT CALLBACK SubclassProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             ImGui::GetIO().AddFocusEvent(msg == WM_SETFOCUS);
         break;
     }
-    return CallWindowProcA(g_oWndProc, h, msg, wp, lp);
+    return CallWindowProcW(g_oWndProc, h, msg, wp, lp);
 }
 
 HRESULT __stdcall hkReset(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS* pp) {
@@ -331,19 +331,13 @@ LRESULT CALLBACK MouseHook(int code, WPARAM wp, LPARAM lp) {
 
     const int r = ForwardToImGui(static_cast<unsigned>(wp), reinterpret_cast<void*>(lp), true);
     if (!r && wp != WM_XBUTTONDOWN && wp != WM_XBUTTONUP)
-        return DefWindowProcW(nullptr, 0, wp, lp);
+        return CallNextHookEx(nullptr, code, wp, lp);
     return 1;
 }
 
 LRESULT CALLBACK KeyboardHook(int code, WPARAM wp, LPARAM lp) {
-    if (!OurProcessHasFocus()) {
-        Log("%s [info] KBhook no window focus");
+    if (code != HC_ACTION || !OurProcessHasFocus())
         return CallNextHookEx(nullptr, code, wp, lp);
-    }
-    if (code != HC_ACTION) {
-        Log("%s [info] KBhook no action");
-        return CallNextHookEx(nullptr, code, wp, lp);
-    }
 
     const int r = ForwardToImGui(static_cast<unsigned>(wp), reinterpret_cast<void*>(lp), false);
     if (r) {
@@ -365,14 +359,20 @@ LRESULT CALLBACK KeyboardHook(int code, WPARAM wp, LPARAM lp) {
         }
         if (r == 2) return 1;
     }
-    return DefWindowProcW(nullptr, 0, wp, lp);
+    return CallNextHookEx(nullptr, code, wp, lp);
 }
 
 DWORD WINAPI InputHookThread(LPVOID) {
-    SetWindowsHookExA(WH_MOUSE_LL, MouseHook, GetModuleHandleW(nullptr), 0);
-    SetWindowsHookExA(WH_KEYBOARD_LL, KeyboardHook, GetModuleHandleW(nullptr), 0);
-    GetMessageW(nullptr, nullptr, 0, 0);
-    return 1;
+    HHOOK mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHook, GetModuleHandleW(nullptr), 0);
+    HHOOK kbHook    = SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardHook, GetModuleHandleW(nullptr), 0);
+    MSG msg{};
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    if (mouseHook) UnhookWindowsHookEx(mouseHook);
+    if (kbHook)    UnhookWindowsHookEx(kbHook);
+    return 0;
 }
 
 HRESULT __stdcall hkPresent(IDirect3DDevice9* dev, const RECT* a, const RECT* b, HWND w, const RGNDATA* r) {
