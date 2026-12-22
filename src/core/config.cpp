@@ -29,7 +29,8 @@ std::string ExeDir() {
 }
 
 bool FileExists(const std::filesystem::path& p) {
-    return std::filesystem::exists(p);
+    std::error_code ec;
+    return std::filesystem::exists(p, ec);
 }
 
 std::string ReadIniString(const std::string& sec, const std::string& key, const std::string& dflt,
@@ -45,15 +46,16 @@ std::string BackupConfigPath(const std::string& dir) {
     if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Dantom\\BYOND", 0, KEY_READ, &k) != ERROR_SUCCESS)
         return {};
     char raw[MAX_PATH]{};
-    DWORD n = sizeof(raw);
+    DWORD n = sizeof(raw) - 1;
     const LONG rc = RegQueryValueExA(k, "userpath", nullptr, nullptr, reinterpret_cast<LPBYTE>(raw), &n);
     RegCloseKey(k);
     if (rc != ERROR_SUCCESS) return {};
 
     char out[MAX_PATH]{};
-    ExpandEnvironmentStringsA(raw, out, MAX_PATH);
+    if (ExpandEnvironmentStringsA(raw, out, MAX_PATH) == 0) return {};
 
     std::string p(out);
+    if (p.empty()) return {};
     if (p.back() != '\\') p += '\\';
     p += dir;
     return p;
@@ -62,7 +64,7 @@ std::string BackupConfigPath(const std::string& dir) {
 unsigned CidOf(const char* p, int n) {
     unsigned crc = 0xFFFFFFFFu;
     for (const char* e = p + n; p != e; ++p)
-        crc = (crc << 8) ^ g_cidTable16[(crc >> 24) ^ *p];
+        crc = (crc << 8) ^ g_cidTable16[(crc >> 24) ^ static_cast<unsigned char>(*p)];
     return crc;
 }
 
@@ -180,13 +182,13 @@ std::string Config::Get(const std::string& k, const std::string& dflt) {
     return it != vals.end() ? it->second : dflt;
 }
 
-unsigned long Config::GetULong(const std::string& k, unsigned long) {
+unsigned long Config::GetULong(const std::string& k, unsigned long dflt) {
     const std::string v = Get(k, {});
-    if (v.empty()) return 0;
+    if (v.empty()) return dflt;
     try {
         return std::stoul(v);
     } catch (...) {
-        return 0;
+        return dflt;
     }
 }
 
@@ -200,9 +202,9 @@ float Config::GetFloat(const std::string& k, float dflt) {
     }
 }
 
-bool Config::GetBool(const std::string& k, bool) {
+bool Config::GetBool(const std::string& k, bool dflt) {
     const std::string v = Get(k, {});
-    if (v.empty()) return false;
+    if (v.empty()) return dflt;
     return v != "0";
 }
 
@@ -215,13 +217,13 @@ void LoadConfig() {
     Log("%s Loading config");
     g_config.Load();
 
-    g_cheatEnabled = g_config.GetBool("cheat-enabled");
-    g_enableSpoof  = g_config.GetBool("spoofer-enabled");
+    g_cheatEnabled = g_config.GetBool("cheat-enabled", true);
+    g_enableSpoof  = g_config.GetBool("spoofer-enabled", true);
 
     strcpy_s(g_activeHashStr, sizeof(g_activeHashStr), g_config.Get("md5-hash", {}).c_str());
-    g_safeguard   = g_config.GetBool("safeguard");
-    g_fontScale   = g_config.GetFloat("font-size");
-    g_uiAutoStart = g_config.GetBool("autoinject-ui");
+    g_safeguard   = g_config.GetBool("safeguard", false);
+    g_fontScale   = g_config.GetFloat("font-size", 1.0f);
+    g_uiAutoStart = g_config.GetBool("autoinject-ui", true);
 
     if (std::strcmp(g_activeHashStr, "1") == 0) {
         Log("%s Hash is '1', replacing the hash in config with auto-generated one: %s", g_config.hashBuf);
@@ -230,7 +232,7 @@ void LoadConfig() {
     if (std::strcmp(g_activeHashStr, "0") == 0 || std::strcmp(g_activeHashStr, "1") == 0)
         strcpy_s(g_activeHashStr, sizeof(g_activeHashStr), g_config.hashBuf);
 
-    const unsigned long targetCid = g_config.GetULong("target-cid");
+    const unsigned long targetCid = g_config.GetULong("target-cid", 0);
     if constexpr (kEnableCidReverser) {
         g_spoofTargetCidCfg = targetCid;
         ReverseCid(g_cidTableWide, g_spoofTargetCidCfg, &g_savedCid);
