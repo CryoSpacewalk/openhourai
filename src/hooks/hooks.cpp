@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <detours.h>
 
+#include <atomic>
 #include <cstring>
 
 #include "byond/byond_types.h"
@@ -15,6 +16,8 @@
 #include "ui/overlay.h"
 
 namespace {
+
+std::atomic<bool> g_uiThreadStarted{ false };
 
 bool PickSelection(ByondClickParams* c, ClickRef& sel) {
     if (static_cast<char>(c->cid.kind) != 1) {
@@ -105,7 +108,10 @@ int __fastcall hkWndMsg(void* self, void* /*edx*/, int msg, int a, int b) {
     const int r = oClientWndMsg(self, msg, a, b);
     if (msg == 1000 && g_uiAutoStart) {
         g_gameClientPtr = static_cast<ByondClientView*>(self);
-        CreateThread(nullptr, 0, reinterpret_cast<LPTHREAD_START_ROUTINE>(UiThread), nullptr, 0, nullptr);
+        if (!g_uiThreadStarted.exchange(true)) {
+            if (HANDLE th = CreateThread(nullptr, 0, UiThread, nullptr, 0, nullptr))
+                CloseHandle(th);
+        }
     }
     return r;
 }

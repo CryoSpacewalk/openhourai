@@ -33,15 +33,20 @@ DWORD WINAPI InitThread(LPVOID) {
         Log("%s [error] Offsets invalid for build %d", build);
         MessageBoxA(nullptr, "Offsets invalid for your build, use 1667 or newer", "hourai.dll", 0);
     }
-    if (!g_uiAutoStart)
-        CreateThread(nullptr, 0, reinterpret_cast<LPTHREAD_START_ROUTINE>(UiThread), nullptr, 0, nullptr);
+    if (!g_uiAutoStart) {
+        if (HANDLE th = CreateThread(nullptr, 0, UiThread, nullptr, 0, nullptr))
+            CloseHandle(th);
+    }
     return 1;
 }
 
 } // namespace
 
-BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
-    if (reason == DLL_PROCESS_ATTACH)
-        CreateThread(nullptr, 0, InitThread, nullptr, 0, nullptr);
+BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(hinst);
+        if (HANDLE th = CreateThread(nullptr, 0, InitThread, nullptr, 0, nullptr))
+            CloseHandle(th);
+    }
     return TRUE;
 }

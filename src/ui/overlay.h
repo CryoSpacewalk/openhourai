@@ -9,4 +9,4 @@
 extern bool g_uiVisible;
 extern bool g_mouse45Held;
 
-DWORD UiThread(LPVOID);
+DWORD WINAPI UiThread(LPVOID);

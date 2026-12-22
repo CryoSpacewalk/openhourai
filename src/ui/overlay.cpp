@@ -384,7 +384,8 @@ HRESULT __stdcall hkPresent(IDirect3DDevice9* dev, const RECT* a, const RECT* b,
         g_oWndProc = reinterpret_cast<WNDPROC>(
             SetWindowLongW(cp.hFocusWindow, GWL_WNDPROC, reinterpret_cast<LONG>(SubclassProc)));
         g_clientWindowMain = cp.hFocusWindow;
-        CreateThread(nullptr, 0, InputHookThread, nullptr, 0, nullptr);
+        if (HANDLE th = CreateThread(nullptr, 0, InputHookThread, nullptr, 0, nullptr))
+            CloseHandle(th);
 
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
@@ -430,11 +431,10 @@ HRESULT __stdcall hkPresent(IDirect3DDevice9* dev, const RECT* a, const RECT* b,
 
 } // namespace
 
-DWORD UiThread(LPVOID) {
+DWORD WINAPI UiThread(LPVOID) {
     Log("%s Created UI thread");
     if (g_uiAutoStart) Sleep(8000);
     else               MessageBoxA(nullptr, "click OK once fully loaded and in fullscreen", "load", 0);
-    MessageBoxA(nullptr, "click OK once fully loaded and in fullscreen", "load", 0);
 
     kiero::Status::Enum st = kiero::init(kiero::RenderType::D3D9);
     while (st != kiero::Status::Success) {
