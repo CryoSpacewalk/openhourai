@@ -6,8 +6,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <iomanip>
-#include <sstream>
 
 namespace {
 
@@ -23,20 +21,22 @@ char* Strdup(const char* s) {
 AppConsole g_console;
 
 const char* Timestamp() {
+    thread_local char buf[32];
     const auto now = std::chrono::system_clock::now();
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
     const std::time_t t = std::chrono::system_clock::to_time_t(now);
     std::tm tmv{};
     localtime_s(&tmv, &t);
-    std::ostringstream oss;
-    oss << "[" << std::put_time(&tmv, "%H:%M:%S") << '.' << std::setfill('0') << std::setw(3) << ms.count() << "]";
-    return oss.str().c_str();
+    std::snprintf(buf, sizeof(buf), "[%02d:%02d:%02d.%03lld]",
+                  tmv.tm_hour, tmv.tm_min, tmv.tm_sec, static_cast<long long>(ms.count()));
+    return buf;
 }
 
 AppConsole::AppConsole()
     : Filter("-[info]"), AutoScroll(true), ScrollToBottom(false) {}
 
 void AppConsole::ClearLog() {
+    std::lock_guard<std::mutex> lock(Mutex);
     for (int i = 0; i < Items.Size; i++)
         std::free(Items[i]);
     Items.clear();
@@ -50,7 +50,11 @@ void AppConsole::AddLog(const char* fmt, ...) {
     buf[sizeof(buf) - 1] = '\0';
     va_end(args);
 
-    Items.push_back(Strdup(buf));
+    char* dup = Strdup(buf);
+    if (!dup) return;
+
+    std::lock_guard<std::mutex> lock(Mutex);
+    Items.push_back(dup);
 }
 
 void DrawConsole(bool* open) {
@@ -90,21 +94,24 @@ void AppConsole::Draw(const char* title, bool* p_open) {
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4, 1));
         if (copy) ImGui::LogToClipboard();
 
-        for (int i = 0; i < Items.Size; i++) {
-            const char* item = Items[i];
-            if (!Filter.PassFilter(item)) continue;
-            bool hasColor = false;
-            ImVec4 color;
-            if (std::strstr(item, "[error]")) {
-                color = ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
-                hasColor = true;
-            } else if (std::strstr(item, "[info]")) {
-                color = ImVec4(1.0f, 0.8f, 0.6f, 1.0f);
-                hasColor = true;
+        {
+            std::lock_guard<std::mutex> lock(Mutex);
+            for (int i = 0; i < Items.Size; i++) {
+                const char* item = Items[i];
+                if (!Filter.PassFilter(item)) continue;
+                bool hasColor = false;
+                ImVec4 color;
+                if (std::strstr(item, "[error]")) {
+                    color = ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+                    hasColor = true;
+                } else if (std::strstr(item, "[info]")) {
+                    color = ImVec4(1.0f, 0.8f, 0.6f, 1.0f);
+                    hasColor = true;
+                }
+                if (hasColor) ImGui::PushStyleColor(ImGuiCol_Text, color);
+                ImGui::TextWrapped("%s", item);
+                if (hasColor) ImGui::PopStyleColor();
             }
-            if (hasColor) ImGui::PushStyleColor(ImGuiCol_Text, color);
-            ImGui::TextWrapped(item);
-            if (hasColor) ImGui::PopStyleColor();
         }
 
         if (copy) ImGui::LogFinish();
