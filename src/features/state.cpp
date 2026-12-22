@@ -134,6 +134,18 @@ const unsigned short g_cidTable16[256] = {
     0x6628, 0x6687, 0x6776, 0x67d9, 0x6494, 0x643b, 0x65ca, 0x6565,
 };
 
+void ToggleFullbright() {
+    if (!g_gameObjectRef || !*g_gameObjectRef) return;
+    ByondGameObj* o = *g_gameObjectRef;
+    if (!g_fullBright) {
+        g_storedLightByte = o->GetLight();
+        o->SetLight(100);
+    } else if (o->GetLight() == 100) {
+        o->SetLight(g_storedLightByte);
+    }
+    g_fullBright = !g_fullBright;
+}
+
 // Cycles the 16-bit sight flags preset (0x24 -> 0x21c -> 0x1e -> restored -> 0x04); resets if modified externally.
 static std::bitset<16> g_sightFlagsMask;
 static std::bitset<16> g_origSight;

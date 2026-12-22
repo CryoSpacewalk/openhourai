@@ -55,16 +55,8 @@ void DrawMainMenu() {
     ImGui::Checkbox("Enable target select", &g_targetSelectEnabled);
     ImGui::Checkbox("Alt+LMB target select", &g_altLmbSelectEnabled);
 
-    if (ImGui::Button(g_fullBright ? "Disable fullbright" : "Enable fullbright")) {
-        ByondGameObj* o = *g_gameObjectRef;
-        if (!g_fullBright) {
-            g_storedLightByte = o->GetLight();
-            o->SetLight(100);
-        } else if (o->GetLight() == 100) {
-            o->SetLight(g_storedLightByte);
-        }
-        g_fullBright = !g_fullBright;
-    }
+    if (ImGui::Button(g_fullBright ? "Disable fullbright" : "Enable fullbright"))
+        ToggleFullbright();
     if (ImGui::Button("Toggle Vision"))
         SightToggle();
     ImGui::Checkbox("Uncloak mobs", &g_disableCloak);

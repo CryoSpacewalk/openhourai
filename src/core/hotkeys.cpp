@@ -6,7 +6,6 @@
 #include <cstring>
 #include <filesystem>
 
-#include "byond/offsets.h"
 #include "core/console.h"
 #include "features/state.h"
 #include "ui/overlay.h"
@@ -189,14 +188,7 @@ void CreateDefaultHotkeys(const char* iniPath) {
 bool RunHotkey(const Hotkey& h) {
     Log("%s [info] Parsing key %s, hotkey: %s", KeyName(static_cast<UINT>(h.vk_code)), h.section.c_str());
     if (h.section == "fullbright") {
-        ByondGameObj* o = *g_gameObjectRef;
-        if (!g_fullBright) {
-            g_storedLightByte = o->GetLight();
-            o->SetLight(100);
-        } else if (o->GetLight() == 100) {
-            o->SetLight(g_storedLightByte);
-        }
-        g_fullBright = !g_fullBright;
+        ToggleFullbright();
         Log("%s [info] HK Fullbright toggled");
         return h.block_input;
     }

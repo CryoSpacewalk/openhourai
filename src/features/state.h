@@ -68,4 +68,5 @@ extern ColorMatrix* g_darkMatrixPtr;
 extern const unsigned int   g_cidTableWide[256];
 extern const unsigned short g_cidTable16[256];
 
+void ToggleFullbright();
 void SightToggle();
