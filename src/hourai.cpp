@@ -1,7 +1,6 @@
 // hourai.dll — main translation unit; the feature sources in src/ are included below.
 
 #include <math.h>
-#include "imgui_demo.cpp"
 #include <cstdio>
 #include "console.h"
 #include <vector>
