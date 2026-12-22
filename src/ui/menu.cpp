@@ -28,6 +28,7 @@ void DrawMainMenu() {
     const ImVec2 bgMax{ bgMin.x + ImGui::GetWindowSize().x, bgMin.y + ImGui::GetWindowSize().y };
     bg->PushClipRect(bgMin, bgMax, true);
     bg->AddRectFilled(bgMin, bgMax, IM_COL32(33, 36, 43, 255), 0.0f, ImDrawFlags_None);
+    bg->PopClipRect();
 
     if (ImGui::BeginMenuBar()) {
         if (ImGui::BeginMenu("Options")) {
@@ -80,20 +81,21 @@ void DrawMainMenu() {
         ImGui::TextUnformatted("Shift + Home: Hide/Show GUI\n");
         ImGui::TextUnformatted("MMB (Middle Mouse Button): Select target mob for autoclicker/redirect, or reset target if no mob was clicked\n");
         ImGui::TextUnformatted("\n");
-        ImGui::TextUnformatted("There are some additional options in Menu tab, like Console and some Debug info. Safeguard optionis used to restrict "
-                               "aimbot from targeting unclickable/completely invisible mobs, disabled bydefault, persistent. You can also change "
-                               "font-scale of UI(persistent) if the Debug option is ticked.\n");
+        ImGui::TextUnformatted("There are some additional options in Menu tab, like Console and some Debug info. Safeguard option is used to restrict "
+                               "aimbot from targeting unclickable/completely invisible mobs, disabled by default, persistent. You can also change "
+                               "font-scale of UI (persistent) if the Debug option is ticked.\n");
         ImGui::TextUnformatted("\n");
         ImGui::TextUnformatted("Spoofer controls are in hourai.ini file in your dreamseeker.exe location. MD5 hash should be 32 hex chars long.\n");
         ImGui::TextUnformatted("If you set the md5 hash to \"0\", it will keep generating new hash every launch. If you set it to \"1\", it will "
                                "write the new hash into config and keep using that for next launches.\n");
         ImGui::TextUnformatted("\n");
         ImGui::TextUnformatted("Unless the CID reverser was enabled at compile time, the \"target-cid\" option will not do anything. The version "
-                               "with it will have \"+\" sign in GUI title. \n");
-        ImGui::TextUnformatted("If you set the replacement-cid to 0, it will use the md5 hash, otherwise it will reverse the hash from CID you provided.\n");
+                               "with it will have \"+\" sign in GUI title.\n");
+        ImGui::TextUnformatted("If you set the target-cid to 0, it will use the md5 hash, otherwise it will reverse the hash from CID you provided.\n");
         ImGui::TextUnformatted("Warning! Reversing the hash takes a while, so your game will launch with delay. After the reversal, the hash is "
-                               "cached in config, and unless you change replacement CID, next launches will check the validity of cached version "
+                               "cached in config, and unless you change target-cid, next launches will check the validity of cached version "
                                "and if the cached hash corresponds to entered CID, it will just use it instead.");
+        ImGui::PopTextWrapPos();
         if (ImGui::Button("OK")) g_showHelpOpen = false;
         ImGui::End();
     }
@@ -112,7 +114,9 @@ void DrawMainMenu() {
     if (debug) {
         if (ImGui::DragFloat("font size:", &g_fontScale, 0.1f, 0.5f, 4.0f))
             g_config.Set("font-size", std::to_string(g_fontScale));
-        const double perObj = g_buildTimer.Average() / static_cast<double>(g_trackedWrappersLive);
+        const double perObj = g_trackedWrappersLive > 0
+                                  ? g_buildTimer.Average() / static_cast<double>(g_trackedWrappersLive)
+                                  : 0.0;
         ImGui::Text("avg mmi: %.1f \xc2\xb5s (st: %.1f) (%.3f/o)", g_tickTimerClock.Average(), g_buildTimer.Average(), perObj);
         ImGui::Text("btc:%lld fcc:%lld", g_trackedWrappersLive, g_effectsCreated);
     }
@@ -131,12 +135,15 @@ void DrawMainMenu() {
         std::unordered_set<unsigned long long> seen(g_friends.begin(), g_friends.end());
 
         if (ImGui::TreeNode("Friends")) {
-            for (size_t i = 0; i < g_friends.size(); ++i) {
+            for (size_t i = 0; i < g_friends.size();) {
                 ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(150, 25, 25, 255));
                 const bool remove = ImGui::Button(("[-]##rem" + std::to_string(i)).c_str(), ImVec2(0, 0));
                 ImGui::PopStyleColor();
-                if (remove)
-                    g_friends.erase(std::remove(g_friends.begin(), g_friends.end(), g_friends[i]), g_friends.end());
+                if (remove) {
+                    const unsigned long long val = g_friends[i];
+                    g_friends.erase(std::remove(g_friends.begin(), g_friends.end(), val), g_friends.end());
+                    continue;
+                }
                 ImGui::SameLine();
                 const auto* ref = reinterpret_cast<const ClickRef*>(&g_friends[i]);
                 const ImU32 col = (ref->kind == g_selected.kind && ref->id == g_selected.id)
@@ -145,6 +152,7 @@ void DrawMainMenu() {
                 ImGui::PushStyleColor(ImGuiCol_Text, col);
                 ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, ref->kind, ref->id));
                 ImGui::PopStyleColor();
+                ++i;
             }
             ImGui::TreePop();
         }
