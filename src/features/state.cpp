@@ -4,44 +4,67 @@
 
 #include "byond/offsets.h"
 
-// Runtime flags, UI state, CID lookup tables, and shared click record.
-
-bool g_cheatEnabled = true, g_enableSpoof = true, g_uiAutoStart, g_didRedirect, g_haveCursor;
-char g_activeHashStr[0x21];
-signed char g_sightState = -1;
-ClickRef g_lastClick;
-short g_clickedXCoord, g_recentClickYCell;
-ClickRef g_selected;
-unsigned long g_spoofTargetCidCfg;
-void* g_clientWindowMain;
-ByondClientView* g_gameClientPtr;
-char g_cachedHashHex[0x21];
-unsigned long g_savedCid;
+bool             g_cheatEnabled = true;
+bool             g_enableSpoof = true;
+bool             g_uiAutoStart = false;
+bool             g_didRedirect = false;
+bool             g_haveCursor = false;
+char             g_activeHashStr[0x21]{};
+signed char      g_sightState = -1;
+ClickRef         g_lastClick{};
+short            g_clickedXCoord = 0;
+short            g_recentClickYCell = 0;
+ClickRef         g_selected{};
+void*            g_clientWindowMain = nullptr;
+ByondClientView* g_gameClientPtr = nullptr;
+char             g_cachedHashHex[0x21]{};
+unsigned long    g_spoofTargetCidCfg = 0;
+unsigned long    g_savedCid = 0;
+unsigned long long g_nextClickBase = 0;
 
 bool  g_aliveOnly = true;
-bool  g_safeguard;
+bool  g_safeguard = false;
 bool  g_sortMobsByIdFlag = true;
-bool  g_autoAim;
+bool  g_autoAim = false;
 int   g_redirectRadius = 1;
 bool  g_hlAimbotEnabled = true;
-bool  g_autoClickMode;
+bool  g_autoClickMode = false;
 int   g_clickDelayMs = 250;
-bool  g_holdPrimaryEnabled;
-bool  g_needTarget;
-bool  g_holdSideMouseReq;
+bool  g_holdPrimaryEnabled = false;
+bool  g_needTarget = false;
+bool  g_holdSideMouseReq = false;
 bool  g_targetSelectEnabled = true;
-bool  g_altLmbSelectEnabled;
-bool  g_fullBright;
-BYTE  g_storedLightByte;
-bool  g_disableCloak;
-bool  g_showMobListPanel;
-bool  g_showHelpOpen;
-bool  g_hotkeyEditorUi;
+bool  g_altLmbSelectEnabled = false;
+bool  g_fullBright = false;
+BYTE  g_storedLightByte = 0;
+bool  g_disableCloak = false;
+bool  g_showMobListPanel = false;
+bool  g_showHelpOpen = false;
+bool  g_hotkeyEditorUi = false;
 bool  g_hlFriends = true;
 float g_fontScale = 1.0f;
 
-// CID CRC-32 tables (polynomial 0xAF, MSB first): a 32-bit table and a read-only 16-bit copy (read by CidOf).
-unsigned int g_cidTableWide[256] = {
+std::vector<Wrapper*> g_curMobs;
+std::vector<Wrapper*> g_wrappers;
+std::vector<Wrapper*> g_curObjVec;
+std::vector<Wrapper*> g_framePlanes;
+std::map<int, std::map<int, std::vector<Wrapper*>>> g_spatialGrid;
+std::vector<unsigned long long> g_friends;
+
+long long g_effectsCreated = 3;
+
+static ColorFx s_colAimbot(0x1f, 2.0f, 0xff0000ff);
+static ColorFx s_highlightFriend(0x1f, 2.0f, 0xff00ff00);
+static ColorFx s_selectHighlightTint(0x1f, 2.0f, 0xffff00ff);
+static ColorMatrix s_darkMatrix = { { -0.5f, 0, 0, 0,  0, -0.5f, 0, 0,  0, 0, -0.5f, 0,  0, 0, 0, 0,  1, 1, 1, 1 } };
+
+ColorFx*     g_colAimbot           = &s_colAimbot;
+ColorFx*     g_highlightFriend     = &s_highlightFriend;
+ColorFx*     g_selectHighlightTint = &s_selectHighlightTint;
+ColorMatrix* g_darkMatrixPtr       = &s_darkMatrix;
+
+// CID CRC-32 tables (polynomial 0xAF, MSB first).
+const unsigned int g_cidTableWide[256] = {
     0x0000, 0x00af, 0x015e, 0x01f1, 0x02bc, 0x0213, 0x03e2, 0x034d,
     0x0578, 0x05d7, 0x0426, 0x0489, 0x07c4, 0x076b, 0x069a, 0x0635,
     0x0af0, 0x0a5f, 0x0bae, 0x0b01, 0x084c, 0x08e3, 0x0912, 0x09bd,
@@ -75,6 +98,7 @@ unsigned int g_cidTableWide[256] = {
     0x6350, 0x63ff, 0x620e, 0x62a1, 0x61ec, 0x6143, 0x60b2, 0x601d,
     0x6628, 0x6687, 0x6776, 0x67d9, 0x6494, 0x643b, 0x65ca, 0x6565,
 };
+
 const unsigned short g_cidTable16[256] = {
     0x0000, 0x00af, 0x015e, 0x01f1, 0x02bc, 0x0213, 0x03e2, 0x034d,
     0x0578, 0x05d7, 0x0426, 0x0489, 0x07c4, 0x076b, 0x069a, 0x0635,
@@ -110,35 +134,13 @@ const unsigned short g_cidTable16[256] = {
     0x6628, 0x6687, 0x6776, 0x67d9, 0x6494, 0x643b, 0x65ca, 0x6565,
 };
 
-unsigned long long g_nextClickBase;
-
-std::vector<Wrapper*> g_curMobs;
-std::vector<Wrapper*> g_wrappers;
-std::vector<Wrapper*> g_curObjVec;
-std::vector<Wrapper*> g_framePlanes;
-
-std::map<int, std::map<int, std::vector<Wrapper*>>> g_spatialGrid;
-std::vector<unsigned long long> g_friends;
-std::string g_unusedString;
-
-long long g_effectsCreated;
-std::vector<std::string> g_strings = {
-    "PUNCH NAZIS !", "Trans rights are human rights !", "All Cops Are Bastards", "FREE PALESTINE!",
-    "Black Lives Matter!", "FIGHT FASCISM!", "Trump is a felon", "Protect trans kids", "Goodnight Alt-Right",
-    "Fuck Trump Fuck Elon Fuck MAGA ", "Love is Love",
-};
-
-ColorFx* g_colAimbot = new ColorFx(0x1f, 2.0f, 0xff0000ff);
-ColorFx* g_highlightFriend = new ColorFx(0x1f, 2.0f, 0xff00ff00);
-ColorFx* g_selectHighlightTint = new ColorFx(0x1f, 2.0f, 0xffff00ff);
-ColorMatrix* g_darkMatrixPtr = new ColorMatrix{ { -0.5f, 0, 0, 0,  0, -0.5f, 0, 0,  0, 0, -0.5f, 0,  0, 0, 0, 0,  1, 1, 1, 1 } };
-
 // Cycles the 16-bit sight flags preset (0x24 -> 0x21c -> 0x1e -> restored -> 0x04); resets if modified externally.
-std::bitset<16> g_sightFlagsMask, g_origSight;
+static std::bitset<16> g_sightFlagsMask;
+static std::bitset<16> g_origSight;
 
 void SightToggle() {
     unsigned* f = &(*g_gameObjectRef)->sightFlags;
-    std::bitset<16> cur(*f & 0xffff);
+    const std::bitset<16> cur(*f & 0xffff);
     switch (g_sightState) {
     case -1:
         g_origSight = cur;
@@ -146,14 +148,14 @@ void SightToggle() {
         g_sightFlagsMask.reset(10);
         g_sightFlagsMask |= std::bitset<16>(0x24);
         g_sightState = 1;
-        *f = (int)(short)g_sightFlagsMask.to_ulong();
+        *f = static_cast<unsigned>(static_cast<short>(g_sightFlagsMask.to_ulong()));
         return;
     case 1:
         if (cur == g_sightFlagsMask) {
             g_sightFlagsMask.reset(10);
             g_sightFlagsMask |= std::bitset<16>(0x21c);
             g_sightState = 2;
-            *f = (int)(short)g_sightFlagsMask.to_ulong();
+            *f = static_cast<unsigned>(static_cast<short>(g_sightFlagsMask.to_ulong()));
             return;
         }
         g_sightState = -1;
@@ -163,7 +165,7 @@ void SightToggle() {
             g_sightFlagsMask.reset(10);
             g_sightFlagsMask |= std::bitset<16>(0x1e);
             g_sightState = 3;
-            *f = (int)(short)g_sightFlagsMask.to_ulong();
+            *f = static_cast<unsigned>(static_cast<short>(g_sightFlagsMask.to_ulong()));
             return;
         }
         g_sightState = -1;
@@ -172,17 +174,20 @@ void SightToggle() {
         if (cur == g_sightFlagsMask) {
             g_sightFlagsMask = g_origSight;
             g_sightState = 0;
-            *f = (int)(short)g_origSight.to_ulong();
+            *f = static_cast<unsigned>(static_cast<short>(g_origSight.to_ulong()));
             return;
         }
         g_sightState = -1;
         return;
     case 0:
-        if (cur != g_sightFlagsMask) { g_sightState = -1; return; }
+        if (cur != g_sightFlagsMask) {
+            g_sightState = -1;
+            return;
+        }
         g_sightFlagsMask.reset(10);
         g_sightFlagsMask |= std::bitset<16>(0x4);
         g_sightState = 1;
-        *f = (int)(short)g_sightFlagsMask.to_ulong();
+        *f = static_cast<unsigned>(static_cast<short>(g_sightFlagsMask.to_ulong()));
         return;
     default:
         return;

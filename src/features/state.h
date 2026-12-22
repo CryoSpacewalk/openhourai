@@ -7,7 +7,6 @@
 #include <windows.h>
 
 #include <map>
-#include <string>
 #include <vector>
 
 #include "byond/byond_types.h"
@@ -66,10 +65,7 @@ extern ColorFx*     g_highlightFriend;
 extern ColorFx*     g_selectHighlightTint;
 extern ColorMatrix* g_darkMatrixPtr;
 
-extern unsigned int         g_cidTableWide[256];
+extern const unsigned int   g_cidTableWide[256];
 extern const unsigned short g_cidTable16[256];
-
-extern std::string              g_unusedString;
-extern std::vector<std::string> g_strings;
 
 void SightToggle();

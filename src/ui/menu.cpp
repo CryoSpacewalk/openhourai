@@ -15,32 +15,28 @@
 #include "features/aimbot.h"
 #include "features/state.h"
 
-static inline void SaveSafeguardVal(const std::string& key, const char* val) {
-    std::string sgVal(val);
-    g_config.Set(key, sgVal);
-}
-
 void DrawMainMenu() {
     static bool debug = false;
     static bool showConsole = false;
+
     ImGui::Begin("Hourai ver. 4.15.1667", nullptr,
-        ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize);
+                 ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_AlwaysAutoResize |
+                     ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize);
+
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
     ImGui::GetFont()->Scale = g_fontScale;
-    ImVec2 bgMin = ImGui::GetWindowPos();
-    ImVec2 bgMax{ bgMin.x + ImGui::GetWindowSize().x, bgMin.y + ImGui::GetWindowSize().y };
+    const ImVec2 bgMin = ImGui::GetWindowPos();
+    const ImVec2 bgMax{ bgMin.x + ImGui::GetWindowSize().x, bgMin.y + ImGui::GetWindowSize().y };
     bg->PushClipRect(bgMin, bgMax, true);
-    bg->AddRectFilled(bgMin, bgMax, IM_COL32(33, 36, 43, 255), 0.0f, 0);
+    bg->AddRectFilled(bgMin, bgMax, IM_COL32(33, 36, 43, 255), 0.0f, ImDrawFlags_None);
 
     if (ImGui::BeginMenuBar()) {
         if (ImGui::BeginMenu("Options")) {
             ImGui::MenuItem("Debug", "", &debug);
             ImGui::MenuItem("Console", "", &showConsole);
             ImGui::MenuItem("Non-Alive target restriction", "", &g_aliveOnly);
-            if (ImGui::MenuItem("Safeguard", "", &g_safeguard)) {
-                std::string sgKey("safeguard");
-                SaveSafeguardVal(sgKey, g_safeguard ? "1" : "0");
-            }
+            if (ImGui::MenuItem("Safeguard", "", &g_safeguard))
+                g_config.Set("safeguard", g_safeguard ? "1" : "0");
             ImGui::MenuItem("Sort mobs", "", &g_sortMobsByIdFlag);
             ImGui::EndMenu();
         }
@@ -49,7 +45,7 @@ void DrawMainMenu() {
     if (showConsole) DrawConsole(&showConsole);
 
     ImGui::Checkbox("Redirect click to nearest mob (aka aimbot)", &g_autoAim);
-    ImGui::Text("in 2N+1x2N+1 square around cursor (respects selected target)");
+    ImGui::TextUnformatted("in 2N+1x2N+1 square around cursor (respects selected target)");
     ImGui::SliderInt("Aimbot radius", &g_redirectRadius, 0, 7);
     ImGui::Checkbox("Highlight aimbot", &g_hlAimbotEnabled);
     ImGui::Checkbox("Autoclicker", &g_autoClickMode);
@@ -60,65 +56,73 @@ void DrawMainMenu() {
     ImGui::Checkbox("Enable target select", &g_targetSelectEnabled);
     ImGui::Checkbox("Alt+LMB target select", &g_altLmbSelectEnabled);
 
-    if (ImGui::Button(g_fullBright ? "Disable fullbright" : "Enable fullbright")) {   // same logic as the hotkey
+    if (ImGui::Button(g_fullBright ? "Disable fullbright" : "Enable fullbright")) {
         ByondGameObj* o = *g_gameObjectRef;
-        if (!g_fullBright) { g_storedLightByte = o->GetLight(); o->SetLight(100); }
-        else if (o->GetLight() == 'd') o->SetLight(g_storedLightByte);
+        if (!g_fullBright) {
+            g_storedLightByte = o->GetLight();
+            o->SetLight(100);
+        } else if (o->GetLight() == 100) {
+            o->SetLight(g_storedLightByte);
+        }
         g_fullBright = !g_fullBright;
     }
-    if (ImGui::Button("Toggle Vision")) SightToggle();
+    if (ImGui::Button("Toggle Vision"))
+        SightToggle();
     ImGui::Checkbox("Uncloak mobs", &g_disableCloak);
     ImGui::Checkbox("Mobs/Friends list", &g_showMobListPanel);
-    if (ImGui::Button("Help/Controls")) g_showHelpOpen = true;
+    if (ImGui::Button("Help/Controls"))
+        g_showHelpOpen = true;
+
     if (g_showHelpOpen) {
         ImGui::Begin("Notice", &g_showHelpOpen,
-            ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize);
+                     ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse |
+                         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize);
         ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + 400.0f);
-        ImGui::Text("Made for griefers by griefers.");
-        ImGui::Text("Tested on local builds: Colonial Marines, Monkeystation, Aurora\n");
-        ImGui::Text("Please don't use this to compensate for lack of skill.\n");
-        ImGui::Text("\n");
-        ImGui::Text("Pause: Toggles between NORMAL/THERMALS/XRAY/ESP\n");
-        ImGui::Text("Scroll Lock: Toggles autoclicker\n");
-        ImGui::Text("Insert: Toggles Fullbright\n");
-        ImGui::Text("Home: Toggles click redirection\n");
-        ImGui::Text("Shift + Home: Hide/Show GUI\n");
-        ImGui::Text("MMB (Middle Mouse Button): Select target mob for autoclicker/redirect, or reset target if no mob was clicked\n");
-        ImGui::Text("\n");
-        ImGui::Text("There are some additional options in Menu tab, like Console and some Debug info. Safeguard optionis used to restrict "
-                    "aimbot from targeting unclickable/completely invisible mobs, disabled bydefault, persistent. You can also change "
-                    "font-scale of UI(persistent) if the Debug option is ticked.\n");
-        ImGui::Text("\n");
-        ImGui::Text("Spoofer controls are in hourai.ini file in your dreamseeker.exe location. MD5 hash should be 32 hex chars long.\n");
-        ImGui::Text("If you set the md5 hash to \"0\", it will keep generating new hash every launch. If you set it to \"1\", it will "
-                    "write the new hash into config and keep using that for next launches.\n");
-        ImGui::Text("\n");
-        ImGui::Text("Unless the CID reverser was enabled at compile time, the \"target-cid\" option will not do anything. The version "
-                    "with it will have \"+\" sign in GUI title. \n");
-        ImGui::Text("If you set the replacement-cid to 0, it will use the md5 hash, otherwise it will reverse the hash from CID you provided.\n");
-        ImGui::Text("Warning! Reversing the hash takes a while, so your game will launch with delay. After the reversal, the hash is "
-                    "cached in config, and unless you change replacement CID, next launches will check the validity of cached version "
-                    "and if the cached hash corresponds to entered CID, it will just use it instead.");
+        ImGui::TextUnformatted("Made for griefers by griefers.");
+        ImGui::TextUnformatted("Tested on local builds: Colonial Marines, Monkeystation, Aurora\n");
+        ImGui::TextUnformatted("Please don't use this to compensate for lack of skill.\n");
+        ImGui::TextUnformatted("\n");
+        ImGui::TextUnformatted("Pause: Toggles between NORMAL/THERMALS/XRAY/ESP\n");
+        ImGui::TextUnformatted("Scroll Lock: Toggles autoclicker\n");
+        ImGui::TextUnformatted("Insert: Toggles Fullbright\n");
+        ImGui::TextUnformatted("Home: Toggles click redirection\n");
+        ImGui::TextUnformatted("Shift + Home: Hide/Show GUI\n");
+        ImGui::TextUnformatted("MMB (Middle Mouse Button): Select target mob for autoclicker/redirect, or reset target if no mob was clicked\n");
+        ImGui::TextUnformatted("\n");
+        ImGui::TextUnformatted("There are some additional options in Menu tab, like Console and some Debug info. Safeguard optionis used to restrict "
+                               "aimbot from targeting unclickable/completely invisible mobs, disabled bydefault, persistent. You can also change "
+                               "font-scale of UI(persistent) if the Debug option is ticked.\n");
+        ImGui::TextUnformatted("\n");
+        ImGui::TextUnformatted("Spoofer controls are in hourai.ini file in your dreamseeker.exe location. MD5 hash should be 32 hex chars long.\n");
+        ImGui::TextUnformatted("If you set the md5 hash to \"0\", it will keep generating new hash every launch. If you set it to \"1\", it will "
+                               "write the new hash into config and keep using that for next launches.\n");
+        ImGui::TextUnformatted("\n");
+        ImGui::TextUnformatted("Unless the CID reverser was enabled at compile time, the \"target-cid\" option will not do anything. The version "
+                               "with it will have \"+\" sign in GUI title. \n");
+        ImGui::TextUnformatted("If you set the replacement-cid to 0, it will use the md5 hash, otherwise it will reverse the hash from CID you provided.\n");
+        ImGui::TextUnformatted("Warning! Reversing the hash takes a while, so your game will launch with delay. After the reversal, the hash is "
+                               "cached in config, and unless you change replacement CID, next launches will check the validity of cached version "
+                               "and if the cached hash corresponds to entered CID, it will just use it instead.");
         if (ImGui::Button("OK")) g_showHelpOpen = false;
         ImGui::End();
     }
+
     if (ImGui::Button("Edit hotkeys")) g_hotkeyEditorUi = true;
 
-    ImGui::Text("Selected target:");
+    ImGui::TextUnformatted("Selected target:");
     ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_selected.kind, g_selected.id));
-    { short ty, tx; memcpy(&ty, g_playerTileY, sizeof ty); int py = ty; memcpy(&tx, g_selfX, sizeof tx); int px = tx; ImGui::Text("Player X:%i Y:%i", px, py); }
+    {
+        short ty = 0, tx = 0;
+        std::memcpy(&ty, g_playerTileY, sizeof(ty));
+        std::memcpy(&tx, g_selfX, sizeof(tx));
+        ImGui::Text("Player X:%i Y:%i", static_cast<int>(tx), static_cast<int>(ty));
+    }
 
     if (debug) {
-        if (ImGui::DragFloat("font size:", &g_fontScale, 0.1f, 0.5f, 4.0f)) {
-            std::string key("font-size");
-            {
-                std::string val = std::to_string(g_fontScale);
-                g_config.vals[key] = val;
-                WritePrivateProfileStringA(g_config.section.c_str(), key.c_str(), val.c_str(), g_config.path.c_str());
-            }
-        }
-        ImGui::Text("avg mmi: %.1f \xc2\xb5s (st: %.1f) (%.3f/o)", g_tickTimerClock.Average(), g_buildTimer.Average(),
-                    g_buildTimer.Average() / (double)g_trackedWrappersLive);
+        if (ImGui::DragFloat("font size:", &g_fontScale, 0.1f, 0.5f, 4.0f))
+            g_config.Set("font-size", std::to_string(g_fontScale));
+        const double perObj = g_buildTimer.Average() / static_cast<double>(g_trackedWrappersLive);
+        ImGui::Text("avg mmi: %.1f \xc2\xb5s (st: %.1f) (%.3f/o)", g_tickTimerClock.Average(), g_buildTimer.Average(), perObj);
         ImGui::Text("btc:%lld fcc:%lld", g_trackedWrappersLive, g_effectsCreated);
     }
     ImGui::End();
@@ -127,55 +131,72 @@ void DrawMainMenu() {
         long long playerId = 0;
         ReadPlayerCid(&playerId);
         playerId >>= 32;
+
         ImGui::Begin("Mobs List", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize);
         ImGui::Checkbox("Highlight friends", &g_hlFriends);
         ImGui::Checkbox("Aimbot", &g_autoAim);
         if (ImGui::Button("Clear friends list", ImVec2(0, 0))) g_friends.clear();
 
-        std::unordered_set<unsigned long long> seen;
-        for (size_t i = 0; i < g_friends.size(); ++i) seen.insert(g_friends[i]);
+        std::unordered_set<unsigned long long> seen(g_friends.begin(), g_friends.end());
 
         if (ImGui::TreeNode("Friends")) {
             for (size_t i = 0; i < g_friends.size(); ++i) {
                 ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(150, 25, 25, 255));
-                bool remove = ImGui::Button(("[-]##rem" + std::to_string(i)).c_str(), ImVec2(0, 0));
-                if (remove) {
-                    g_friends.erase(std::remove(g_friends.begin(), g_friends.end(), g_friends[i]), g_friends.end()); }
+                const bool remove = ImGui::Button(("[-]##rem" + std::to_string(i)).c_str(), ImVec2(0, 0));
                 ImGui::PopStyleColor();
+                if (remove)
+                    g_friends.erase(std::remove(g_friends.begin(), g_friends.end(), g_friends[i]), g_friends.end());
                 ImGui::SameLine();
-                ImU32 col = (reinterpret_cast<const ClickRef*>(&g_friends[i])->kind == g_selected.kind && reinterpret_cast<const ClickRef*>(&g_friends[i])->id == g_selected.id)
-                    ? IM_COL32(200, 50, 200, 255) : IM_COL32(50, 200, 50, 255);
+                const auto* ref = reinterpret_cast<const ClickRef*>(&g_friends[i]);
+                const ImU32 col = (ref->kind == g_selected.kind && ref->id == g_selected.id)
+                                      ? IM_COL32(200, 50, 200, 255)
+                                      : IM_COL32(50, 200, 50, 255);
                 ImGui::PushStyleColor(ImGuiCol_Text, col);
-                ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, reinterpret_cast<const ClickRef*>(&g_friends[i])->kind, reinterpret_cast<const ClickRef*>(&g_friends[i])->id));
+                ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, ref->kind, ref->id));
                 ImGui::PopStyleColor();
             }
             ImGui::TreePop();
         }
 
         for (size_t i = 0; i < g_curMobs.size(); ++i) {
-            if ((g_curMobs[i]->CidI64() >> 32) == playerId) continue;
-            if (seen.count(g_curMobs[i]->CidU64())) continue;
-            seen.insert(g_curMobs[i]->CidU64());
+            Wrapper* mob = g_curMobs[i];
+            if ((mob->CidI64() >> 32) == playerId) continue;
+            if (!seen.insert(mob->CidU64()).second) continue;
+
             ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(25, 150, 25, 255));
-            bool add = ImGui::Button(("[+]##add" + std::to_string(i)).c_str(), ImVec2(0, 0));
-            if (add) g_friends.push_back(g_curMobs[i]->CidU64());
+            const bool add = ImGui::Button(("[+]##add" + std::to_string(i)).c_str(), ImVec2(0, 0));
+            ImGui::PopStyleColor();
+            if (add) g_friends.push_back(mob->CidU64());
             ImGui::SameLine();
-            Cid r = g_curMobs[i]->ref;
-            if (g_curMobs[i]->kind == g_selected.kind && r.id == g_selected.id) { ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(200, 50, 200, 255)); ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); ImGui::PopStyleColor(); }
-            else {
-                SafeguardStatus st = CheckSafeguard(r);
-                if (st == SafeguardStatus::Allowed) { ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); continue; }
-                if (st == SafeguardStatus::Flagged) { ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(60, 90, 160, 255)); ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); ImGui::PopStyleColor(); continue; }
-                else if (st == SafeguardStatus::LowHealth) { ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(150, 180, 255, 255)); ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); ImGui::PopStyleColor(); }
-                else { ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(100, 50, 100, 255)); ImGui::Text("%s", g_cidToName(g_gameObjectRef, g_gameObjectRef, g_curMobs[i]->kind, g_curMobs[i]->id)); ImGui::PopStyleColor(); }
+
+            const Cid r = mob->ref;
+            const char* name = g_cidToName(g_gameObjectRef, g_gameObjectRef, mob->kind, mob->id);
+            if (mob->kind == g_selected.kind && r.id == g_selected.id) {
+                ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(200, 50, 200, 255));
+                ImGui::Text("%s", name);
+                ImGui::PopStyleColor();
+            } else {
+                const SafeguardStatus st = CheckSafeguard(r);
+                if (st == SafeguardStatus::Allowed) {
+                    ImGui::Text("%s", name);
+                } else {
+                    ImU32 col = IM_COL32(100, 50, 100, 255);
+                    if (st == SafeguardStatus::Flagged)        col = IM_COL32(60, 90, 160, 255);
+                    else if (st == SafeguardStatus::LowHealth) col = IM_COL32(150, 180, 255, 255);
+                    ImGui::PushStyleColor(ImGuiCol_Text, col);
+                    ImGui::Text("%s", name);
+                    ImGui::PopStyleColor();
+                }
             }
         }
         ImGui::End();
     }
+
     if (g_hotkeyEditorUi) {
         ImGui::Begin("Hotkeys", &g_hotkeyEditorUi,
-            ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
-        for (Hotkey* const& r : g_allHotkeys) r->DrawEditor(g_config.path.c_str());
+                     ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
+        for (const auto& r : g_allHotkeys)
+            r->DrawEditor(g_config.path.c_str());
         ImGui::End();
     }
 }

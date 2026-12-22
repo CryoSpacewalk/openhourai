@@ -15,29 +15,33 @@
 
 extern "C" __declspec(dllexport) void __stdcall ExportFunc() {}
 
-static DWORD WINAPI InitThread(LPVOID) {
+namespace {
+
+DWORD WINAPI InitThread(LPVOID) {
     Log("%s Initializing");
-    int build = oReadBuildFn(nullptr);
-    bool found = FindOffsets();
-    bool ok = found;
-    if (build < 1667) ok = false;
+    const int build = static_cast<int>(oReadBuildFn(nullptr));
+    const bool ok = FindOffsets() && (build >= 1667);
+
     LoadConfig();
     Log("%s Hooking");
-
     InstallByondHooks(ok);
 
-    srand((unsigned)_time64(nullptr)); rand();
+    std::srand(static_cast<unsigned>(_time64(nullptr)));
+    (void)std::rand();
+
     if (!ok) {
         Log("%s [error] Offsets invalid for build %d", build);
         MessageBoxA(nullptr, "Offsets invalid for your build, use 1667 or newer", "hourai.dll", 0);
     }
-    if (!g_uiAutoStart) CreateThread(nullptr, 0, (LPTHREAD_START_ROUTINE)UiThread, nullptr, 0, nullptr);
+    if (!g_uiAutoStart)
+        CreateThread(nullptr, 0, reinterpret_cast<LPTHREAD_START_ROUTINE>(UiThread), nullptr, 0, nullptr);
     return 1;
 }
 
+} // namespace
+
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
-    switch (reason) {
-    case DLL_PROCESS_ATTACH: CreateThread(nullptr, 0, InitThread, nullptr, 0, nullptr); break;
-    }
+    if (reason == DLL_PROCESS_ATTACH)
+        CreateThread(nullptr, 0, InitThread, nullptr, 0, nullptr);
     return TRUE;
 }

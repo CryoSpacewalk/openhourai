@@ -1,36 +1,51 @@
 // Per-frame wrapper around a BYOND display record.
 #pragma once
+
 #include "byond/byond_types.h"
 
-inline bool HpInRange(const ByondDisplayRec* d) { int hp = (int)((double)d->hp * 100.05); return hp >= 380 && hp <= 500; }
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4201) // nameless struct/union
+#endif
 
-extern long long g_trackedWrappersLive;   // live-wrapper counter ("btc")
+inline bool HpInRange(const ByondDisplayRec* d) {
+    const int hp = static_cast<int>(static_cast<double>(d->hp) * 100.05);
+    return hp >= 380 && hp <= 500;
+}
+
+extern long long g_trackedWrappersLive; // live-wrapper counter ("btc")
+
 ByondTypeRec* LookupObject(Cid r);
-ByondTypeRec* ResolveTypeRecord(Cid r);
+
 struct Wrapper {
     union {
         struct {
-            int   kind;    // +0   record+0x0c   (1 = mob, 2 = obj)
-            int   id;      // +4   record+0x10
+            int kind; // +0 record+0x0c (1 = mob, 2 = obj)
+            int id;   // +4 record+0x10
         };
-        Cid ref;        // +0   the same 8 bytes as a by-value reference
+        Cid                ref;
         unsigned long long bits;
     };
     ByondDisplayRec* disp;
     ByondTypeRec*    typeRec;
-    // Empty wrapper: no display record, null reference, no type record.
-    Wrapper() { disp = nullptr; kind = 0; id = 0; typeRec = nullptr; }
-    explicit Wrapper(ByondDisplayRec* r)
-        : Wrapper() { disp = r; SetRef(r->ref); ++g_trackedWrappersLive; }
+
+    Wrapper() : bits(0), disp(nullptr), typeRec(nullptr) {}
+    explicit Wrapper(ByondDisplayRec* r) : Wrapper() {
+        disp = r;
+        SetRef(r->ref);
+        ++g_trackedWrappersLive;
+    }
     ~Wrapper() { --g_trackedWrappersLive; }
-    void SetRef(Cid o) { ref = o; typeRec = ResolveTypeRecord(o); }
+
+    void               SetRef(Cid o) { ref = o; typeRec = LookupObject(o); }
     unsigned long long CidU64() const { return bits; }
-    long long CidI64() const { return (long long)bits; }
-    unsigned char GetAlpha() const { return disp ? disp->alpha : 0; }
-    short GetX() const { return !disp ? 0 : disp->x; }
-    short GetY() const { return !disp ? 0 : disp->y; }
-    void SetAlpha(unsigned char a) { if (disp) disp->alpha = a; }
+    long long          CidI64() const { return static_cast<long long>(bits); }
+    unsigned char      GetAlpha() const { return disp ? disp->alpha : 0; }
+    short              GetX() const { return disp ? disp->x : 0; }
+    short              GetY() const { return disp ? disp->y : 0; }
+    void               SetAlpha(unsigned char a) { if (disp) disp->alpha = a; }
 };
 
-// DungClient::GetCidName callback (__fastcall with the game object passed in both ecx and edx).
-using NameFn = const char* (__fastcall*)(void* obj, void* obj2, int kind, int id);
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif

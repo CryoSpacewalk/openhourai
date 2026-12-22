@@ -1,58 +1,76 @@
 #include "core/console.h"
 
 #include <chrono>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
 
+namespace {
+
+char* Strdup(const char* s) {
+    const size_t len = std::strlen(s) + 1;
+    void* buf = std::malloc(len);
+    if (!buf) return nullptr;
+    return static_cast<char*>(std::memcpy(buf, s, len));
+}
+
+} // namespace
+
 AppConsole g_console;
 
-// Returns the current local time as "[HH:MM:SS.mmm]".
 const char* Timestamp() {
-    auto now = std::chrono::system_clock::now();
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
-    std::time_t t = std::chrono::system_clock::to_time_t(now);
-    std::tm tmv;
+    const auto now = std::chrono::system_clock::now();
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
+    const std::time_t t = std::chrono::system_clock::to_time_t(now);
+    std::tm tmv{};
     localtime_s(&tmv, &t);
     std::ostringstream oss;
     oss << "[" << std::put_time(&tmv, "%H:%M:%S") << '.' << std::setfill('0') << std::setw(3) << ms.count() << "]";
     return oss.str().c_str();
 }
 
+AppConsole::AppConsole()
+    : Filter("-[info]"), AutoScroll(true), ScrollToBottom(false) {}
+
 void AppConsole::ClearLog() {
-    for (int i = 0; i < Items.Size; i++) free(Items[i]);
+    for (int i = 0; i < Items.Size; i++)
+        std::free(Items[i]);
     Items.clear();
 }
 
 void AppConsole::AddLog(const char* fmt, ...) {
     char buf[1024];
-    va_list args; va_start(args, fmt);
-    _vsnprintf(buf, sizeof buf, fmt, args); buf[sizeof buf - 1] = 0;
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, args);
+    buf[sizeof(buf) - 1] = '\0';
     va_end(args);
-    char* dup = Strdup(buf); Items.push_back(dup);
+
+    Items.push_back(Strdup(buf));
 }
 
-AppConsole::AppConsole() : Filter("-[info]") {
-    ClearLog();
-    memset(InputBuf, 0, sizeof(InputBuf));
-    AutoScroll = true;
-    ScrollToBottom = false;
+void DrawConsole(bool* open) {
+    g_console.Draw("Console", open);
 }
-
-void DrawConsole(bool* open) { g_console.Draw("Console", open); }
 
 void AppConsole::Draw(const char* title, bool* p_open) {
     ImGui::SetNextWindowSize(ImVec2(520, 600), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin(title, p_open)) { ImGui::End(); return; }
+    if (!ImGui::Begin(title, p_open)) {
+        ImGui::End();
+        return;
+    }
 
     if (ImGui::BeginPopupContextItem()) {
         if (ImGui::MenuItem("Close Console")) *p_open = false;
         ImGui::EndPopup();
     }
-    bool clearPressed = ImGui::SmallButton("Clear");
-    if (clearPressed) ClearLog();
+    if (ImGui::SmallButton("Clear")) ClearLog();
     ImGui::SameLine();
-    bool copy = ImGui::SmallButton("Copy");
+    const bool copy = ImGui::SmallButton("Copy");
     ImGui::Separator();
     if (ImGui::BeginPopup("Options")) {
         ImGui::Checkbox("Auto-scroll", &AutoScroll);
@@ -71,16 +89,24 @@ void AppConsole::Draw(const char* title, bool* p_open) {
         }
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4, 1));
         if (copy) ImGui::LogToClipboard();
+
         for (int i = 0; i < Items.Size; i++) {
             const char* item = Items[i];
             if (!Filter.PassFilter(item)) continue;
-            bool hasColor = false; ImVec4 color;
-            if (strstr(item, "[error]"))      { color = ImVec4(1.0f, 0.4f, 0.4f, 1.0f); hasColor = true; }
-            else if (strstr(item, "[info]"))  { color = ImVec4(1.0f, 0.8f, 0.6f, 1.0f); hasColor = true; }
+            bool hasColor = false;
+            ImVec4 color;
+            if (std::strstr(item, "[error]")) {
+                color = ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+                hasColor = true;
+            } else if (std::strstr(item, "[info]")) {
+                color = ImVec4(1.0f, 0.8f, 0.6f, 1.0f);
+                hasColor = true;
+            }
             if (hasColor) ImGui::PushStyleColor(ImGuiCol_Text, color);
             ImGui::TextWrapped(item);
             if (hasColor) ImGui::PopStyleColor();
         }
+
         if (copy) ImGui::LogFinish();
         if (ScrollToBottom || (AutoScroll && ImGui::GetScrollY() >= ImGui::GetScrollMaxY()))
             ImGui::SetScrollHereY(1.0f);
