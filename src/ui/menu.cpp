@@ -24,7 +24,6 @@ void DrawMainMenu() {
                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize);
 
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
-    ImGui::GetFont()->Scale = g_fontScale;
     const ImVec2 bgMin = ImGui::GetWindowPos();
     const ImVec2 bgMax{ bgMin.x + ImGui::GetWindowSize().x, bgMin.y + ImGui::GetWindowSize().y };
     bg->PushClipRect(bgMin, bgMax, true);

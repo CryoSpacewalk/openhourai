@@ -81,7 +81,7 @@ void AppConsole::Draw(const char* title, bool* p_open) {
     Filter.Draw("Filter (\"incl,-excl\") (\"error\")", 180);
 
     ImGui::Separator();
-    ImGui::BeginChild("ScrollingRegion", ImVec2(0, 0), false, ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::BeginChild("ScrollingRegion", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
     {
         if (ImGui::BeginPopupContextWindow()) {
             if (ImGui::Selectable("Clear")) ClearLog();

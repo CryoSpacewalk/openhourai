@@ -4,14 +4,8 @@ C++ source of `hourai.dll` (**Hourai ver. 4.15.1667**, 32-bit x86), reconstructe
 
 ## Branches
 
-- **`master`** (this branch) — where development continues: bug fixes, new features and restructuring. Its output is
-  **not** byte-identical to the original release, and it will keep diverging.
-- **[`bitperfect`](https://github.com/CryoSpacewalk/openhourai/tree/bitperfect)** — the preserved snapshot that compiles to a bit-identical copy of the
-  original `hourai.dll` with the toolchain listed there (SHA256
-  `5D86590766FAAEBAA0EF472C43887E4D6092D235D55E323DD54E293AFC911ED6`, 386,560 bytes). Use it as the reference
-  whenever you need to know what the original did.
-
-`master` no longer pins the PE link timestamp to the original's value, so every build carries its own link time.
+- **`master`** (this branch) — where development continues: bug fixes, new features, upgraded dependencies, and restructuring. Its output is **not** byte-identical to the original release, and it will keep diverging.
+- **[`bitperfect`](https://github.com/CryoSpacewalk/openhourai/tree/bitperfect)** — the preserved snapshot that compiles to a bit-identical copy of the original `hourai.dll` with the toolchain listed there (SHA256 `5D86590766FAAEBAA0EF472C43887E4D6092D235D55E323DD54E293AFC911ED6`, 386,560 bytes). Use it as the reference whenever you need to know what the original did.
 
 ## Supported BYOND Version
 
@@ -70,7 +64,7 @@ Optionally pass a Windows SDK `Include` root to build against specific headers. 
   - `hooks/` — `hooks.{h,cpp}` (BYOND / DreamSeeker Detours hooks)
   - `ui/` — `overlay.{h,cpp}` (Kiero/D3D9 `Present`/`Reset` hooks, Win32 input hooks, ImGui lifecycle & theme), `menu.{h,cpp}` (main menu, mobs/friends panel, help dialog), `cozette_font.inc` (embedded CozetteVector v1.29.0 font)
 - `third_party/` — vendored libraries with upstream licenses:
-  - **Dear ImGui** `1.84 WIP` (`f99fe72c4`, MIT)
+  - **Dear ImGui** `v1.93.1` (unmodified upstream, MIT)
   - **Kiero** `1.2.6` (MIT)
   - **MinHook** `1.3.3` (BSD-2-Clause)
   - **Microsoft Detours** `24357c6` (MIT)
